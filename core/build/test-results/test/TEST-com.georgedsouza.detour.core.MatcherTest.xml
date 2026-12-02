@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.georgedsouza.detour.core.MatcherTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T12:00:57.707Z" hostname="Pengs-MBP" time="0.001">
-  <properties/>
-  <testcase name="a custom domain covers its subdomains but not lookalike domains" classname="com.georgedsouza.detour.core.MatcherTest" time="0.001"/>
-  <testcase name="a preset blocks both the app and its sites, with the matching rule" classname="com.georgedsouza.detour.core.MatcherTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

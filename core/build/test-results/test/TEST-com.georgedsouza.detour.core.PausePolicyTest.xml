@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.georgedsouza.detour.core.PausePolicyTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T12:00:57.708Z" hostname="Pengs-MBP" time="0.002">
-  <properties/>
-  <testcase name="no pause is offered once today's limit is used up" classname="com.georgedsouza.detour.core.PausePolicyTest" time="0.002"/>
-  <testcase name="with two enforcing groups the stricter pause rules apply" classname="com.georgedsouza.detour.core.PausePolicyTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
