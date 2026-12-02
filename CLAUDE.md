@@ -8,7 +8,7 @@ Read `SPEC.md` before changing behaviour: it is the agreed product decisions. Wh
 
 - **Blocking is computed, never stored.** `blocking(now)` is a pure function of the active group, focus sessions and pauses; it yields the enforcing groups whose blocked lists combine. The AccessibilityService calls it on every event. Alarms only refresh the status notification; enforcement must keep working if every alarm is dropped.
 - **`core/` is plain Kotlin** with zero `android.*` imports, so it unit-tests on the JVM. Engine, Matcher, LockPolicy, PausePolicy and Presets live there.
-- **Every edit to schedule, blocked list or pause settings goes through `LockPolicy`.** During a block, only stricter edits pass.
+- **Every edit to schedule, blocked list or pause settings goes through `LockPolicy`.** During a block, only stricter edits pass. In the app this means calling `DetourRepository.apply(edit)`, never the DAO directly.
 - **The AccessibilityService is the single enforcement point** (apps, browsers, Settings guard). Keep it cheap: return early when not blocking, and inspect address bars only when a browser is in the foreground.
 - Per-browser address-bar view IDs live in one file (`BrowserUrlReader.kt`), since browser updates break them.
 

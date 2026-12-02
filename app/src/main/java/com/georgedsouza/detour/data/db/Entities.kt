@@ -80,3 +80,12 @@ data class PauseEntity(
     val start: String,
     val end: String,
 )
+
+/** A row of the Visited sites screen: not a table, just the shape of [DetourDao.visitedSites]'s result. */
+data class VisitedSite(
+    val domain: String,
+    val weekVisits: Int,
+    val totalVisits: Int,
+    /** ISO local date-time. */
+    val lastVisited: String,
+)

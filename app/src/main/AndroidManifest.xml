@@ -4,6 +4,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Boundary alarms keep the status notification on time, and are set again after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
     <!-- Sideloaded personal app: needed for the "pick any installed app" list. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -32,6 +38,18 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity="com.georgedsouza.detour.block" />
+
+        <receiver
+            android:name=".system.BoundaryReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".system.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Only used to pause blocked apps' media; notifications themselves are never read. -->
         <service

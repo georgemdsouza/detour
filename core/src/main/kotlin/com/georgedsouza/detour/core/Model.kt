@@ -7,6 +7,7 @@ import java.time.LocalTime
 /** A profile: its own schedule and blocked list. Only one group is active at a time. */
 data class Group(
     val id: String,
+    val name: String = id,
     val timeBlocks: List<TimeBlock> = emptyList(),
     val blockedItems: List<BlockedItem> = emptyList(),
     val pauseRules: PauseRules = PauseRules(),
@@ -48,6 +49,8 @@ data class TimeBlock(
     val days: Set<DayOfWeek>,
     val start: LocalTime,
     val end: LocalTime,
+    /** Database row id, so the editor can change this exact block. 0 for a block not saved yet. */
+    val id: Long = 0,
 ) {
     private val crossesMidnight: Boolean get() = end <= start
 
@@ -60,6 +63,18 @@ data class TimeBlock(
             val windowStart = day.atTime(start)
             val windowEnd = if (crossesMidnight) day.plusDays(1).atTime(end) else day.atTime(end)
             if (now >= windowStart && now < windowEnd) return windowEnd
+        }
+        return null
+    }
+
+    /** The next time this block starts after [now], or null if it has no days. */
+    fun nextStartAfter(now: LocalDateTime): LocalDateTime? {
+        // Eight days, so a block starting later today is also found a week from now.
+        for (offset in 0L..7L) {
+            val day = now.toLocalDate().plusDays(offset)
+            if (day.dayOfWeek !in days) continue
+            val windowStart = day.atTime(start)
+            if (windowStart > now) return windowStart
         }
         return null
     }

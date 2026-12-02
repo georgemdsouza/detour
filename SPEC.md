@@ -31,6 +31,7 @@ A **group** is a full profile: a name, its own time blocks, its own blocked list
 
 - **Exactly one group is active** at any time. Its time blocks and blocked list drive scheduled blocking.
 - The active group can be switched **only when no block is active**.
+- The active group can't be deleted; make another group active first. Renaming a group is always allowed.
 - First launch creates one group, "Default", with the Instagram, Facebook and YouTube presets.
 
 ## Schedule
@@ -38,7 +39,7 @@ A **group** is a full profile: a name, its own time blocks, its own blocked list
 - Each group has multiple **time blocks**, each with a set of days, a start time and an end time.
 - Scheduled blocking is active if any time block **in the active group** is active.
 - Windows may cross midnight (e.g. 23:00–07:00). A crossing window belongs to the day it starts.
-- **Focus now** — manual session (30m / 1h / 2h / custom) starting immediately, using a chosen group (defaults to the active group). Same rules and locks as a scheduled block. Cannot be cancelled; only pauses apply.
+- **Focus now** — manual session (30m / 1h / 2h / custom) starting immediately, using a chosen group (defaults to the active group). Same rules and locks as a scheduled block. Cannot be cancelled; only pauses apply. Only one Focus now session runs at a time: starting another is refused until it ends.
 - **Enforcing groups** — the groups whose block is active right now: the active group (if one of its time blocks covers now) plus the Focus now group (if a session covers now). When both apply, their blocked lists **combine**: anything blocked by either stays blocked.
 
 ## Blocked list
@@ -53,7 +54,7 @@ Each group has its own blocked list:
 
 While a block is active (scheduled or Focus now), for each **enforcing group**:
 
-- Time blocks, apps, presets and domains can be **added** but not removed, shortened or disabled.
+- Time blocks, apps, presets and domains can be **added** but not removed, shortened or disabled. An edited time block counts as "not shortened" only if it still covers every minute of the week the old one did (e.g. Mon–Fri 09–18 → Mon–Sat 08–19 is fine; 09–17 or dropping a day is refused).
 - Pause settings cannot be loosened.
 - The group cannot be deleted.
 
@@ -66,7 +67,8 @@ Groups that are not enforcing can be edited freely at any time.
 ## Pause
 
 - Pause rules are per group. Defaults: 5, 15 or 30 minutes; **20-second countdown**; maximum **3 pauses per day**.
-- Starting a pause requires the countdown screen first.
+- Starting a pause requires the countdown screen first. Leaving the countdown screen cancels it.
+- Pause is offered on the block screen and on the home screen while blocking.
 - A pause suspends all blocking (every enforcing group).
 - When two groups are enforcing, the **stricter** pause rules apply (fewer pauses, longer countdown, shorter durations).
 - The daily pause count is **shared across all groups** and resets at local midnight.
@@ -173,7 +175,7 @@ First-run checklist (✅/❌ with a button deep-linking to the right settings pa
 - Advanced Protection mode off (it can disable non-accessibility AccessibilityService use).
 - Samsung **Auto Blocker** off (it blocks sideloaded installs and USB debugging).
 
-Ongoing notification showing current state, e.g. "Blocking until 18:00" or "Paused — 12 min left".
+Ongoing notification showing current state, e.g. "Blocking until 18:00", "Paused" with a live countdown, or "Not blocking · next block Mon 09:00". Exact alarms at each boundary (block start/end, pause end) keep it current, and are set again after a reboot.
 
 ## Out of scope (for now)
 

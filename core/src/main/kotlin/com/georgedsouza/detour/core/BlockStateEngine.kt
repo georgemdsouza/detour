@@ -44,4 +44,22 @@ object BlockStateEngine {
 
         return BlockState(enforcingGroups = enforcing, until = ends.maxOrNull(), pausedUntil = pausedUntil)
     }
+
+    /**
+     * The next moment the answer from [evaluate] may change: the current block ends, the pause
+     * ends, or one of the active group's time blocks starts. Null when nothing is coming up.
+     */
+    fun nextChange(
+        now: LocalDateTime,
+        activeGroup: Group,
+        focus: FocusSession? = null,
+        pauses: List<Pause> = emptyList(),
+    ): LocalDateTime? {
+        val state = evaluate(now, activeGroup, focus, pauses)
+        val candidates = mutableListOf<LocalDateTime>()
+        state.until?.let { candidates += it }
+        state.pausedUntil?.let { candidates += it }
+        candidates += activeGroup.timeBlocks.mapNotNull { it.nextStartAfter(now) }
+        return candidates.filter { it > now }.minOrNull()
+    }
 }

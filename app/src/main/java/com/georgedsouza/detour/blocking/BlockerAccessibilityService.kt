@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.LocalDateTime
 
 /**
@@ -78,6 +79,7 @@ class BlockerAccessibilityService : AccessibilityService() {
                 snapshot = it
                 // Settings changed, e.g. Focus now just started: look for a floating video right away.
                 checkPictureInPicture()
+                scheduleBoundaryCheck()
             }
         }
     }
@@ -148,6 +150,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
             lastPipHandledAt = SystemClock.elapsedRealtime()
             handler.removeCallbacks(pipWatch)
+        handler.removeCallbacks(boundaryCheck)
             handler.postDelayed(pipWatch, PIP_RETRY_MS + 100)
 
             MediaPauser.pause(this, pkg)
@@ -162,6 +165,28 @@ class BlockerAccessibilityService : AccessibilityService() {
     }
 
     private val pipWatch = Runnable { checkPictureInPicture() }
+
+    /**
+     * When a block starts or a pause ends, an app that's already open (say, a video playing
+     * with no screen changes) sends no events. So we look again at that moment ourselves.
+     */
+    private fun scheduleBoundaryCheck() {
+        handler.removeCallbacks(boundaryCheck)
+        val snap = snapshot ?: return
+        val activeGroup = snap.activeGroup ?: return
+        val now = LocalDateTime.now()
+        val next = BlockStateEngine.nextChange(now, activeGroup, snap.focusAt(now), snap.pauses) ?: return
+        // A second late, so the clock is safely past the boundary when we look.
+        handler.postDelayed(boundaryCheck, Duration.between(now, next).toMillis() + 1_000)
+    }
+
+    private val boundaryCheck = Runnable {
+        val (snap, state) = currentState() ?: return@Runnable
+        AppLog.i(TAG, "Block state changed: ${if (state.blocking) "blocking, enforcing ${state.enforcingGroups.joinToString { snap.nameOf(it) }}" else "not blocking"}")
+        recheck.run()
+        checkPictureInPicture()
+        scheduleBoundaryCheck()
+    }
 
     /** Runs shortly after browser or Settings events settle. */
     private fun checkScreen() {
@@ -259,9 +284,8 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     private fun currentState(): Pair<Snapshot, BlockState>? {
         val snap = snapshot ?: return null
-        val activeGroup = snap.activeGroup ?: return null
-        val now = LocalDateTime.now()
-        return snap to BlockStateEngine.evaluate(now, activeGroup, snap.focusAt(now), snap.pauses)
+        val state = snap.stateAt(LocalDateTime.now()) ?: return null
+        return snap to state
     }
 
     private fun describe(item: BlockedItem): String = when (item) {
@@ -291,6 +315,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(screenCheck)
         handler.removeCallbacks(recheck)
         handler.removeCallbacks(pipWatch)
+        handler.removeCallbacks(boundaryCheck)
         scope.cancel()
         super.onDestroy()
     }

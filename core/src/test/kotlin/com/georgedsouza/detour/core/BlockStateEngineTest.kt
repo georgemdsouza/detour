@@ -74,4 +74,30 @@ class BlockStateEngineTest {
         assertEquals(at(30, 10, 15), during.pausedUntil)
         assertTrue(after.blocking)
     }
+
+    @Test
+    fun `next change is the end of the current block`() {
+        assertEquals(at(30, 18), BlockStateEngine.nextChange(now = at(30, 10), activeGroup = work))
+    }
+
+    @Test
+    fun `next change outside a block is the next time block start, even days away`() {
+        // Tuesday evening: Monday's and Tuesday's blocks are over, so the next one is next Monday.
+        val tuesdayEvening = LocalDateTime.of(2026, 12, 1, 20, 0)
+
+        assertEquals(LocalDateTime.of(2026, 12, 7, 9, 0), BlockStateEngine.nextChange(now = tuesdayEvening, activeGroup = work))
+        assertEquals(at(30, 9), BlockStateEngine.nextChange(now = at(30, 8), activeGroup = work))
+    }
+
+    @Test
+    fun `next change during a pause is when the pause ends`() {
+        val pause = Pause(start = at(30, 10, 0), end = at(30, 10, 15))
+
+        assertEquals(at(30, 10, 15), BlockStateEngine.nextChange(now = at(30, 10, 5), activeGroup = work, pauses = listOf(pause)))
+    }
+
+    @Test
+    fun `no next change for a group without time blocks`() {
+        assertEquals(null, BlockStateEngine.nextChange(now = at(30, 10), activeGroup = Group(id = "empty")))
+    }
 }
