@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Detour</string>
+    <string name="accessibility_service_description">Detects when a blocked app or website is opened during a scheduled block and shows the block screen instead.</string>
+</resources>
