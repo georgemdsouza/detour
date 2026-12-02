@@ -30,7 +30,10 @@ class DetourApp : Application() {
         AppLog.i("App", "Process started")
 
         repository = DetourRepository(DetourDatabase.create(this).dao())
-        appScope.launch { repository.ensureSeeded() }
+        appScope.launch {
+            repository.ensureSeeded()
+            repository.pruneVisits()
+        }
     }
 
     companion object {

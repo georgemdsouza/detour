@@ -27,8 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.georgedsouza.detour.blocking.BlockerAccessibilityService
+import com.georgedsouza.detour.blocking.MediaControlListener
 import com.georgedsouza.detour.core.BlockStateEngine
 import com.georgedsouza.detour.data.DetourRepository
+import com.georgedsouza.detour.system.logging.AppLog
 import com.georgedsouza.detour.ui.theme.DetourTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,11 +58,13 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
     val app = remember { DetourApp.from(context) }
     val snapshot by app.repository.snapshots.collectAsStateWithLifecycle(initialValue = null)
     var serviceEnabled by remember { mutableStateOf(false) }
+    var mediaControlEnabled by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
     // Re-check whenever we come back from the Settings app.
     LifecycleResumeEffect(Unit) {
         serviceEnabled = BlockerAccessibilityService.isEnabled(context)
+        mediaControlEnabled = MediaControlListener.isEnabled(context)
         onPauseOrDispose { }
     }
     // Tick every second so the status updates when a block starts or ends.
@@ -82,6 +86,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
     ) {
         Text("Detour", style = MaterialTheme.typography.headlineMedium)
         Text(if (serviceEnabled) "✅ Blocker service enabled" else "❌ Blocker service disabled")
+        Text(if (mediaControlEnabled) "✅ Notification access (pauses blocked videos)" else "❌ Notification access off: blocked videos can keep playing")
         Text("Active group: ${activeGroup?.let { snap.nameOf(it) } ?: "…"}")
         Text(
             when {
@@ -96,10 +101,22 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
         }) {
             Text("Test block (2 min)")
         }
+        val detailedUntil = AppLog.detailedUntil?.takeIf { it.isAfter(now) }
+        OutlinedButton(onClick = {
+            AppLog.detailedUntil = LocalDateTime.now().plusHours(1)
+            AppLog.i("App", "Detailed logging on for 1 hour")
+        }) {
+            Text(if (detailedUntil != null) "Detailed logging on until ${detailedUntil.format(timeFormat)}" else "Detailed logging (1 h)")
+        }
         OutlinedButton(onClick = {
             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }) {
             Text("Open Accessibility settings")
+        }
+        OutlinedButton(onClick = {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }) {
+            Text("Open Notification access settings")
         }
     }
 }

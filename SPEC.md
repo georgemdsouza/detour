@@ -13,11 +13,15 @@ A personal Android app that blocks social media apps and sites on a schedule, an
 
 A single **AccessibilityService** is responsible for all enforcement:
 
-- **App blocking** — detects when a blocked app comes to the foreground and shows the block screen.
-- **Browser blocking** — reads the address bar of supported browsers and matches against blocked domains. On match: navigate the tab back and show the block screen.
-  - Supported browsers (in priority order): Chrome, Samsung Internet, Firefox, Brave, Edge.
+- **App blocking** — detects when a blocked app comes to the foreground, pauses its media, and shows the block screen **on top of it** (no Home press: leaving a video app via Home makes it float in picture-in-picture).
+  - Repeated events per launch are collapsed with a short cooldown; an event during the cooldown schedules a re-check instead of being dropped, so reopening an app straight away is still caught.
+  - The block screen counts as the foreground app, so a covered app isn't blocked twice.
+- **Browser blocking** — reads the address bar of supported browsers and matches against blocked domains. Ignored while the bar has focus (typing). On match: open a neutral page (google.com) in that browser, reusing one tab, then show the block screen. Pressing Back is not enough: sites like Facebook leave several redirects in the history.
+  - Supported browsers (in priority order): Chrome, Samsung Internet, Firefox, Brave, Edge. Chrome's New Tab page counts as "no site".
   - Any other installed browser is treated as a blocked app while a block is active.
-- **Settings guard** — while a block is active, bounces the user out of this app's own Accessibility settings page, App info page, and uninstall flow.
+- **Picture-in-picture** — during a block, a blocked app's floating window is paused (when it reports playback) and closed with the accessibility "dismiss" action. Checked on window changes, when the block state changes, and at most once a second on other events; retried every 2 s while the window exists. Never expanded back to full screen (that loops).
+- **Media pausing** — via `MediaSessionManager`, which requires **Notification access**. A notification listener exists only for this; notification content is never read. Apps that don't report playback state (e.g. YouTube Shorts) can't be paused and rely on the dismiss action.
+- **Settings guard** — while a block is active (including while paused), bounces the user out of this app's own Accessibility settings page, App info page, and the uninstall dialog (`packageinstaller`, used when uninstalling from the home screen).
 
 Escape hatch (documented, not built): reboot into Safe Mode, or `adb uninstall` from a computer.
 
@@ -160,7 +164,8 @@ Shown as a **Today / This week** card on the home screen.
 
 First-run checklist (✅/❌ with a button deep-linking to the right settings page for each):
 
-- Accessibility service enabled.
+- Accessibility service enabled **and actually running**. One UI sometimes leaves the service enabled but stuck "binding" after an app update or a change to its capabilities; detect this and ask the user to toggle it off and on.
+- **Notification access** granted (pauses blocked videos).
 - "Allow restricted settings" granted (required for sideloaded Accessibility apps).
 - Battery usage set to **Unrestricted**.
 - App added to Samsung **Never sleeping apps**.

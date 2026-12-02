@@ -62,6 +62,17 @@ data class FocusSessionEntity(
     val end: String,
 )
 
+/** One row per domain per day, for the Visited sites screen. Never full URLs. */
+@Entity(tableName = "domain_visits", primaryKeys = ["domain", "day"])
+data class DomainVisitEntity(
+    val domain: String,
+    /** ISO date, e.g. "2026-12-02". */
+    val day: String,
+    val count: Int,
+    /** ISO local date-time. */
+    val lastVisited: String,
+)
+
 @Entity(tableName = "pauses")
 data class PauseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

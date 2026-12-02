@@ -12,8 +12,9 @@ import androidx.room.RoomDatabase
         BlockedItemEntity::class,
         FocusSessionEntity::class,
         PauseEntity::class,
+        DomainVisitEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class DetourDatabase : RoomDatabase() {
@@ -22,6 +23,10 @@ abstract class DetourDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): DetourDatabase =
-            Room.databaseBuilder(context, DetourDatabase::class.java, "detour.db").build()
+            Room.databaseBuilder(context, DetourDatabase::class.java, "detour.db")
+                // Pre-release: wipe and re-seed on schema changes. Replace with real migrations
+                // before relying on the data day to day.
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
     }
 }

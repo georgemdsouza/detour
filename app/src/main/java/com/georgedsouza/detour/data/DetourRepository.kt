@@ -15,6 +15,7 @@ import com.georgedsouza.detour.system.logging.AppLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -27,7 +28,8 @@ data class Snapshot(
     val focusSessions: List<FocusSession>,
     val pauses: List<Pause>,
 ) {
-    fun focusAt(now: LocalDateTime): FocusSession? = focusSessions.firstOrNull { it.covers(now) }
+    /** The running Focus now session; if several overlap, the one that ends last. */
+    fun focusAt(now: LocalDateTime): FocusSession? = focusSessions.filter { it.covers(now) }.maxByOrNull { it.end }
     fun nameOf(group: Group): String = groupNames[group.id] ?: group.id
 }
 
@@ -96,6 +98,15 @@ class DetourRepository(private val dao: DetourDao) {
         AppLog.i("Focus", "Started $minutes min on $groupId until $end")
     }
 
+    suspend fun recordVisit(domain: String, now: LocalDateTime = LocalDateTime.now()) {
+        dao.recordVisit(domain, day = now.toLocalDate().toString(), time = now.truncatedTo(ChronoUnit.SECONDS).toString())
+    }
+
+    /** Visit history is kept for 30 days. */
+    suspend fun pruneVisits(today: LocalDate = LocalDate.now()) {
+        dao.deleteVisitsBefore(today.minusDays(VISIT_HISTORY_DAYS).toString())
+    }
+
     private fun toBlockedItem(row: BlockedItemEntity): BlockedItem? = when (row.type) {
         "preset" -> Preset.entries.firstOrNull { it.name == row.value }?.let { BlockedItem.PresetItem(it) }
         "app" -> BlockedItem.App(row.value)
@@ -105,5 +116,6 @@ class DetourRepository(private val dao: DetourDao) {
 
     companion object {
         const val DEFAULT_GROUP_ID = "default"
+        private const val VISIT_HISTORY_DAYS = 30L
     }
 }
