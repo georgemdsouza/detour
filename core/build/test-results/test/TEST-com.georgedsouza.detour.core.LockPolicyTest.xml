@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.georgedsouza.detour.core.LockPolicyTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T11:28:21Z" hostname="Pengs-MBP" time="0.001">
+<testsuite name="com.georgedsouza.detour.core.LockPolicyTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T11:40:49.839Z" hostname="Pengs-MBP" time="0.002">
   <properties/>
   <testcase name="during a block the active group can't be switched and enforcing groups can't be deleted" classname="com.georgedsouza.detour.core.LockPolicyTest" time="0.001"/>
   <testcase name="during a block an enforcing group can only get stricter" classname="com.georgedsouza.detour.core.LockPolicyTest" time="0.0"/>
-  <testcase name="outside a block every edit is allowed" classname="com.georgedsouza.detour.core.LockPolicyTest" time="0.0"/>
+  <testcase name="outside a block every edit is allowed" classname="com.georgedsouza.detour.core.LockPolicyTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

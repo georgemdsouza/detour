@@ -1,0 +1,71 @@
+package com.georgedsouza.detour.data.db
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+// Database rows. Values are stored as plain strings and numbers so the tables
+// stay easy to read; DetourRepository converts them to the :core models.
+
+@Entity(tableName = "groups")
+data class GroupEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val isActive: Boolean,
+    /** Comma-separated minutes, e.g. "5,15,30". */
+    val pauseDurations: String,
+    val pauseCountdownSeconds: Int,
+    val pauseDailyLimit: Int,
+)
+
+@Entity(
+    tableName = "time_blocks",
+    foreignKeys = [ForeignKey(GroupEntity::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("groupId")],
+)
+data class TimeBlockEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val groupId: String,
+    /** Comma-separated day names, e.g. "MONDAY,TUESDAY". */
+    val days: String,
+    /** "HH:mm" */
+    val start: String,
+    /** "HH:mm" */
+    val end: String,
+)
+
+@Entity(
+    tableName = "blocked_items",
+    foreignKeys = [ForeignKey(GroupEntity::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("groupId")],
+)
+data class BlockedItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val groupId: String,
+    /** "preset", "app" or "domain". */
+    val type: String,
+    /** Preset name, package name or domain. */
+    val value: String,
+)
+
+@Entity(
+    tableName = "focus_sessions",
+    foreignKeys = [ForeignKey(GroupEntity::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("groupId")],
+)
+data class FocusSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val groupId: String,
+    /** ISO local date-time, e.g. "2026-12-02T09:00". */
+    val start: String,
+    val end: String,
+)
+
+@Entity(tableName = "pauses")
+data class PauseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** ISO local date-time. */
+    val start: String,
+    val end: String,
+)
