@@ -22,6 +22,14 @@ The user is new to Kotlin. Write plain, explicit code over clever abstractions, 
 
 Device: Samsung S24 Ultra, One UI 9, Android 17. The user installs and tests on it; Claude cannot. Say exactly what to check on the device when a change needs on-device verification. When debugging, ask the user to send the shared log file (Settings → Share logs).
 
+## Device workflow
+
+- Build with Android Studio's JDK: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug`. adb is `~/Library/Android/sdk/platform-tools/adb`; the phone's serial is `RZCX70HTRGA`. It disconnects often; wrap adb calls in `timeout`.
+- Read logs from Detour's own file, which survives restarts and cleared Logcat: `adb exec-out run-as com.georgedsouza.detour cat files/logs/app.log`.
+- `uiautomator dump` stops every accessibility service while it runs, Detour included. Use `screencap` for screenshots during tests.
+- After an install, One UI sometimes leaves the service enabled but stuck "binding". Check `dumpsys accessibility` for `Bound services`; if empty, re-toggle with `settings put secure enabled_accessibility_services` (blank, then the component).
+- `adb shell input keyevent KEYCODE_HOME` does not make YouTube float in picture-in-picture; only the user's gesture does.
+
 ## Testing
 
 Test `core/` first (TDD), especially midnight-crossing time blocks, pause expiry and lock rules. Run with `./gradlew test`.
