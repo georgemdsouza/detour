@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Detour"
-include(":app")
+include(":app", ":core")

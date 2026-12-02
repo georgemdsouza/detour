@@ -166,6 +166,7 @@ First-run checklist (✅/❌ with a button deep-linking to the right settings pa
 - App added to Samsung **Never sleeping apps**.
 - Notifications permission granted.
 - Advanced Protection mode off (it can disable non-accessibility AccessibilityService use).
+- Samsung **Auto Blocker** off (it blocks sideloaded installs and USB debugging).
 
 Ongoing notification showing current state, e.g. "Blocking until 18:00" or "Paused — 12 min left".
 

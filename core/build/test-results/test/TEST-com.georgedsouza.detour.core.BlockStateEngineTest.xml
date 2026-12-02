@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.georgedsouza.detour.core.BlockStateEngineTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-02T11:28:20.983Z" hostname="Pengs-MBP" time="0.016">
+  <properties/>
+  <testcase name="active group is enforcing while one of its time blocks covers now" classname="com.georgedsouza.detour.core.BlockStateEngineTest" time="0.014"/>
+  <testcase name="focus now on another group enforces alongside the scheduled block" classname="com.georgedsouza.detour.core.BlockStateEngineTest" time="0.001"/>
+  <testcase name="an active pause stops blocking but groups stay enforcing for the lock rules" classname="com.georgedsouza.detour.core.BlockStateEngineTest" time="0.0"/>
+  <testcase name="nothing is enforcing outside the time blocks" classname="com.georgedsouza.detour.core.BlockStateEngineTest" time="0.0"/>
+  <testcase name="a window crossing midnight belongs to the day it starts" classname="com.georgedsouza.detour.core.BlockStateEngineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
