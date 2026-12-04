@@ -2,18 +2,28 @@ package com.georgedsouza.detour.blocking
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -25,8 +35,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.georgedsouza.detour.DetourApp
 import com.georgedsouza.detour.ui.common.describeDuration
@@ -34,14 +51,19 @@ import com.georgedsouza.detour.ui.common.rememberNow
 import com.georgedsouza.detour.ui.common.timeFormat
 import com.georgedsouza.detour.ui.pause.PauseFlow
 import com.georgedsouza.detour.ui.theme.DetourTheme
+import com.georgedsouza.detour.ui.theme.Palette
 import java.time.LocalDateTime
 
-/** Shown over a blocked app. "Read something useful" arrives with the feed (step 5). */
+/** Shown over a blocked app, styled as a diversion sign. "Read something useful" arrives with the feed. */
 class BlockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Dark status bar icons, since the screen is yellow even in dark mode.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+        )
 
         val until = intent.getStringExtra(EXTRA_UNTIL)?.let(LocalDateTime::parse)
         val reason = intent.getStringExtra(EXTRA_REASON).orEmpty()
@@ -51,15 +73,17 @@ class BlockActivity : ComponentActivity() {
 
         setContent {
             DetourTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    var pausing by remember { mutableStateOf(false) }
-                    // While choosing a pause, Back returns to the block screen instead of going home.
-                    BackHandler(enabled = pausing) { pausing = false }
+                var pausing by remember { mutableStateOf(false) }
+                // While choosing a pause, Back returns to the block screen instead of going home.
+                BackHandler(enabled = pausing) { pausing = false }
 
-                    if (pausing) {
+                if (pausing) {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                         // Paused: close the block screen, which reveals the app underneath again.
                         PauseFlow(onPaused = ::finish, onCancel = { pausing = false }, modifier = Modifier.padding(innerPadding))
-                    } else {
+                    }
+                } else {
+                    Scaffold(modifier = Modifier.fillMaxSize(), containerColor = Palette.Diversion) { innerPadding ->
                         BlockScreen(
                             until = until,
                             reason = reason,
@@ -102,34 +126,94 @@ private fun BlockScreen(
     val snapshot by app.repository.snapshots.collectAsStateWithLifecycle(initialValue = null)
     val now = rememberNow()
     val pauseOptions = snapshot?.pauseOptionsAt(now)
+    val ink = Palette.Asphalt
 
     Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text("Take a detour", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            if (until != null) "Blocked until ${until.format(timeFormat)}" else "Blocked",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (until != null) {
-            Text(
-                if (until > now) "${describeDuration(now, until)} left" else "Block over",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        // The sign itself: a dark border inset from the edge, like a road sign's.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .border(3.dp, ink, MaterialTheme.shapes.large)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DetourArrow(Modifier.size(84.dp))
+            Spacer(Modifier.height(12.dp))
+            Text("DETOUR", style = MaterialTheme.typography.headlineLarge, letterSpacing = 6.sp, color = ink)
+            Spacer(Modifier.height(20.dp))
+            HorizontalDivider(thickness = 2.dp, color = ink)
+            Spacer(Modifier.height(20.dp))
+            Text(reason, style = MaterialTheme.typography.bodyLarge, color = ink, textAlign = TextAlign.Center)
+            if (until != null) {
+                Spacer(Modifier.height(16.dp))
+                Text("Open again at", style = MaterialTheme.typography.titleSmall, color = ink)
+                Text(until.format(timeFormat), style = MaterialTheme.typography.displayLarge, color = ink)
+                Text(
+                    if (until > now) "${describeDuration(now, until)} from now" else "The block has ended.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink,
+                )
+            }
         }
-        Text(reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Close") }
-        when {
-            pauseOptions == null -> Unit
-            pauseOptions.canPause -> OutlinedButton(onClick = onPause, modifier = Modifier.fillMaxWidth()) {
-                Text("Pause (${pauseOptions.remainingToday} left today)")
-            }
-            else -> OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                Text("No pauses left today")
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onClose,
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Palette.Diversion),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) { Text("Go to home screen") }
+        if (pauseOptions != null) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onPause,
+                enabled = pauseOptions.canPause,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(2.dp, if (pauseOptions.canPause) ink else ink.copy(alpha = 0.35f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+            ) {
+                Text(
+                    when {
+                        !pauseOptions.canPause -> "No pauses left today"
+                        pauseOptions.remainingToday == 1 -> "Take a pause (last one today)"
+                        else -> "Take a pause (${pauseOptions.remainingToday} left today)"
+                    },
+                )
             }
         }
+    }
+}
+
+/** The diversion arrow: up, then a turn to the right. Drawn rather than an icon, so it matches the sign. */
+@Composable
+private fun DetourArrow(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.13f
+        val turnY = h * 0.42f
+        val shaftX = w * 0.3f
+        val tipX = w * 0.92f
+
+        val shaft = Path().apply {
+            moveTo(shaftX, h * 0.95f)
+            lineTo(shaftX, turnY)
+            lineTo(tipX - stroke * 1.2f, turnY)
+        }
+        drawPath(shaft, Palette.Asphalt, style = Stroke(width = stroke, cap = StrokeCap.Butt, join = StrokeJoin.Round))
+
+        val head = Path().apply {
+            moveTo(tipX, turnY)
+            lineTo(tipX - w * 0.3f, turnY - h * 0.24f)
+            lineTo(tipX - w * 0.3f, turnY + h * 0.24f)
+            close()
+        }
+        drawPath(head, Palette.Asphalt)
+        // A small dot where the old road went on, so it reads as "not this way".
+        drawCircle(Palette.Asphalt, radius = stroke * 0.55f, center = Offset(shaftX, h * 0.12f))
     }
 }

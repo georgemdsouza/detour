@@ -2,15 +2,14 @@ package com.georgedsouza.detour.ui.groups
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +28,8 @@ import com.georgedsouza.detour.core.Edit
 import com.georgedsouza.detour.core.LockDecision
 import com.georgedsouza.detour.ui.blocklist.BlockedListSection
 import com.georgedsouza.detour.ui.common.DetourScaffold
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.LockedBanner
 import com.georgedsouza.detour.ui.common.Section
 import com.georgedsouza.detour.ui.common.launchEdit
@@ -61,36 +62,37 @@ fun GroupDetailScreen(groupId: String, onAddApp: () -> Unit, onBack: () -> Unit)
         val isActive = group.id == snap.activeGroup?.id
 
         Column(
-            modifier = Modifier.padding(innerPadding).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(innerPadding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             if (locked) {
-                LockedBanner("🔒 Blocking until ${state?.until?.format(timeFormat)}. You can add to this group, but not remove or loosen anything until then.")
+                LockedBanner("Blocking until ${state?.until?.format(timeFormat)}. Until then you can add to this group, but not take anything away or loosen it.")
             }
 
-            Section("Group") {
-                Text(if (isActive) "This is the active group: its schedule is in use." else "Not active: its schedule is ignored, but Focus now can use it.")
-                if (!isActive) {
-                    Button(onClick = { launchEdit(scope, snackbar) { repository.apply(Edit.SwitchActiveGroup(group)) } }) {
-                        Text("Make active")
+            Section(if (isActive) "Active group" else "Not active") {
+                Hint(
+                    if (isActive) "Its times decide when blocking starts." else "Its times are ignored until you make it active. Focus now can still use it.",
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!isActive) {
+                        QuietButton("Make active", onClick = { launchEdit(scope, snackbar) { repository.apply(Edit.SwitchActiveGroup(group)) } })
                     }
+                    QuietButton("Rename", onClick = { renaming = true })
                 }
-                OutlinedButton(onClick = { renaming = true }) { Text("Rename") }
             }
 
             ScheduleSection(group = group, locked = locked, scope = scope, snackbar = snackbar)
             BlockedListSection(group = group, locked = locked, onAddApp = onAddApp, scope = scope, snackbar = snackbar)
             PauseRulesSection(group = group, locked = locked, scope = scope, snackbar = snackbar)
 
-            OutlinedButton(
-                onClick = { confirmDelete = true },
-                enabled = !locked && !isActive,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Delete group") }
+            Spacer(Modifier.height(20.dp))
             if (isActive) {
-                Text("To delete this group, make another group active first.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Hint("To delete this group, make another group active first.")
+            } else {
+                TextButton(onClick = { confirmDelete = true }, enabled = !locked) {
+                    Text("Delete this group", color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                }
             }
+            Spacer(Modifier.height(24.dp))
         }
     }
 
@@ -109,7 +111,7 @@ fun GroupDetailScreen(groupId: String, onAddApp: () -> Unit, onBack: () -> Unit)
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete ${group.name}?") },
-            text = { Text("Its schedule, blocked list and pause rules are deleted too.") },
+            text = { Text("Its times, blocked apps and sites, and pause rules go with it.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -19,12 +19,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.georgedsouza.detour.DetourApp
+import com.georgedsouza.detour.core.Group
+import com.georgedsouza.detour.ui.common.BlockingTag
 import com.georgedsouza.detour.ui.common.DetourScaffold
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.rememberNow
 import kotlinx.coroutines.launch
 
@@ -44,26 +49,28 @@ fun GroupsScreen(onOpenGroup: (String) -> Unit, onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier.padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            item {
+                Hint("The active group's times decide when blocking starts. Any group can be used for Focus now.")
+            }
             items(snap.groups, key = { it.id }) { group ->
-                Card(Modifier.fillMaxWidth().clickable { onOpenGroup(group.id) }) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(group.name, style = MaterialTheme.typography.titleMedium)
-                        val badges = buildList {
-                            if (group.id == snap.activeGroup?.id) add("Active")
-                            if (group.id in enforcingIds) add("🔒 Blocking now")
+                Column(Modifier.fillMaxWidth().clickable { onOpenGroup(group.id) }) {
+                    Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(group.name, style = MaterialTheme.typography.titleLarge)
+                                if (group.id in enforcingIds) BlockingTag()
+                            }
+                            Hint(summary(group, isActive = group.id == snap.activeGroup?.id))
                         }
-                        if (badges.isNotEmpty()) Text(badges.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
-                        Text(
-                            "${group.timeBlocks.size} time blocks · ${group.blockedItems.size} blocked",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
             item {
-                Button(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("New group") }
+                QuietButton("New group", onClick = { creating = true }, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
@@ -79,4 +86,15 @@ fun GroupsScreen(onOpenGroup: (String) -> Unit, onBack: () -> Unit) {
             onDismiss = { creating = false },
         )
     }
+}
+
+/** "Active · 2 times · 4 things blocked" */
+private fun summary(group: Group, isActive: Boolean): String {
+    val times = when (group.timeBlocks.size) {
+        0 -> "no times set"
+        1 -> "1 time"
+        else -> "${group.timeBlocks.size} times"
+    }
+    val blocked = if (group.blockedItems.size == 1) "1 thing blocked" else "${group.blockedItems.size} things blocked"
+    return listOfNotNull(if (isActive) "Active" else null, times, blocked).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }

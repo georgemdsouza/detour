@@ -3,7 +3,6 @@ package com.georgedsouza.detour.ui.pause
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -21,7 +20,10 @@ import com.georgedsouza.detour.DetourApp
 import com.georgedsouza.detour.core.Edit
 import com.georgedsouza.detour.core.Group
 import com.georgedsouza.detour.core.PauseRules
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.Section
+import com.georgedsouza.detour.ui.theme.TimeFont
 import com.georgedsouza.detour.ui.common.launchEdit
 import kotlinx.coroutines.CoroutineScope
 
@@ -47,29 +49,30 @@ fun PauseRulesSection(group: Group, locked: Boolean, scope: CoroutineScope, snac
         OutlinedTextField(
             value = durationsText,
             onValueChange = { durationsText = it },
-            label = { Text("Lengths in minutes, e.g. 5, 15, 30") },
+            label = { Text("Pause lengths in minutes, e.g. 5, 15, 30") },
             isError = !validDurations,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
         )
-        Stepper("Countdown", "$countdown s", onMinus = { countdown = (countdown - 5).coerceAtLeast(0) }, onPlus = { countdown = (countdown + 5).coerceAtMost(600) })
+        Stepper("Wait before a pause starts", "$countdown s", onMinus = { countdown = (countdown - 5).coerceAtLeast(0) }, onPlus = { countdown = (countdown + 5).coerceAtMost(600) })
         Stepper("Pauses per day", "$dailyLimit", onMinus = { dailyLimit = (dailyLimit - 1).coerceAtLeast(0) }, onPlus = { dailyLimit = (dailyLimit + 1).coerceAtMost(20) })
         if (locked) {
-            Text("While blocking: only fewer pauses, a longer countdown or shorter lengths.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Hint("While it's blocking you can only make pauses harder: fewer, shorter, or with a longer wait.")
         }
-        OutlinedButton(
+        QuietButton(
+            "Save pause rules",
             onClick = { launchEdit(scope, snackbar) { repository.apply(Edit.ChangePauseRules(group, edited)) } },
             enabled = validDurations && edited != saved,
-        ) { Text("Save pause rules") }
+        )
     }
 }
 
 @Composable
 private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        TextButton(onClick = onMinus) { Text("−") }
-        Text(value)
-        TextButton(onClick = onPlus) { Text("+") }
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onMinus) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFamily = TimeFont))
+        TextButton(onClick = onPlus) { Text("+", style = MaterialTheme.typography.titleLarge) }
     }
 }

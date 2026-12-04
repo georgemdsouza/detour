@@ -47,7 +47,7 @@ fun FocusNowDialog(
         title = { Text("Focus now") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("How long?", style = MaterialTheme.typography.labelLarge)
+                Text("For how long?", style = MaterialTheme.typography.titleSmall)
                 for ((value, label) in presetMinutes) {
                     RadioRow(label, selected = minutes == value) { minutes = value }
                 }
@@ -61,12 +61,12 @@ fun FocusNowDialog(
                         singleLine = true,
                     )
                 }
-                Text("Which group's list?", style = MaterialTheme.typography.labelLarge)
+                Text("Block what's in", style = MaterialTheme.typography.titleSmall)
                 for (group in groups) {
                     RadioRow(group.name, selected = groupId == group.id) { groupId = group.id }
                 }
                 Text(
-                    "Focus now can't be cancelled. Only pauses apply.",
+                    "Once it starts it runs to the end. Pauses still work.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -74,7 +74,7 @@ fun FocusNowDialog(
         },
         confirmButton = {
             TextButton(onClick = { chosenMinutes?.let { onStart(groupId, it) } }, enabled = chosenMinutes != null) {
-                Text("Start")
+                Text(chosenMinutes?.let { "Start ${it} min" } ?: "Start")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

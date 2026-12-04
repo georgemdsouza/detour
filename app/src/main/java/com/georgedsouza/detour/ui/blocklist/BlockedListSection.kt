@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -26,6 +25,8 @@ import com.georgedsouza.detour.core.Edit
 import com.georgedsouza.detour.core.Group
 import com.georgedsouza.detour.core.Preset
 import com.georgedsouza.detour.data.DetourRepository
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.Section
 import com.georgedsouza.detour.ui.common.launchEdit
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +47,8 @@ fun BlockedListSection(
     fun add(item: BlockedItem) = launchEdit(scope, snackbar) { repository.apply(Edit.AddBlockedItem(group, item)) }
     fun remove(item: BlockedItem) = launchEdit(scope, snackbar) { repository.apply(Edit.RemoveBlockedItem(group, item)) }
 
-    Section("Blocked apps and sites") {
-        Text("Presets block the app and its websites.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Section("What it blocks") {
+        Hint("Each of these blocks the app and its website.")
         for (preset in Preset.entries) {
             val item = BlockedItem.PresetItem(preset)
             val checked = item in group.blockedItems
@@ -62,21 +63,21 @@ fun BlockedListSection(
             }
         }
 
-        Text("Apps", style = MaterialTheme.typography.labelLarge)
+        Text("Other apps", style = MaterialTheme.typography.titleSmall)
         val apps = group.blockedItems.filterIsInstance<BlockedItem.App>()
-        if (apps.isEmpty()) Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (apps.isEmpty()) Hint("None yet.")
         for (app in apps.sortedBy { appLabel(context, it.packageName).lowercase() }) {
             ItemRow(title = appLabel(context, app.packageName), subtitle = app.packageName, removable = !locked) { remove(app) }
         }
-        OutlinedButton(onClick = onAddApp) { Text("Add app") }
+        QuietButton("Add an app", onClick = onAddApp)
 
-        Text("Websites", style = MaterialTheme.typography.labelLarge)
+        Text("Other websites", style = MaterialTheme.typography.titleSmall)
         val domains = group.blockedItems.filterIsInstance<BlockedItem.Domain>()
-        if (domains.isEmpty()) Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (domains.isEmpty()) Hint("None yet.")
         for (domain in domains.sortedBy { it.domain }) {
-            ItemRow(title = domain.domain, subtitle = "and its subdomains", removable = !locked) { remove(domain) }
+            ItemRow(title = domain.domain, subtitle = "Includes every page and subdomain", removable = !locked) { remove(domain) }
         }
-        OutlinedButton(onClick = { addingDomain = true }) { Text("Add website") }
+        QuietButton("Add a website", onClick = { addingDomain = true })
     }
 
     if (addingDomain) {
@@ -107,19 +108,19 @@ private fun DomainDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val domain = DetourRepository.normaliseDomain(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add website") },
+        title = { Text("Add a website") },
         text = {
             Column {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Domain, e.g. news.ycombinator.com") },
+                    label = { Text("Address, e.g. news.ycombinator.com") },
                     singleLine = true,
                 )
                 when {
                     text.isBlank() -> Unit
-                    domain == null -> Text("That doesn't look like a website address.", color = MaterialTheme.colorScheme.error)
-                    else -> Text("Blocks $domain and its subdomains.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    domain == null -> Text("Type a website address, like reddit.com.", color = MaterialTheme.colorScheme.error)
+                    else -> Text("Blocks all of $domain.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },

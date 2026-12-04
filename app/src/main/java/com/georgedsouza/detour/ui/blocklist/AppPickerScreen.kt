@@ -57,7 +57,7 @@ fun AppPickerScreen(groupId: String, onBack: () -> Unit) {
         }
     }
 
-    DetourScaffold(title = "Add app", onBack = onBack, snackbar = snackbar) { innerPadding ->
+    DetourScaffold(title = "Add an app", onBack = onBack, snackbar = snackbar) { innerPadding ->
         val group = snapshot?.group(groupId) ?: return@DetourScaffold
         val blocked = group.blockedItems.filterIsInstance<BlockedItem.App>().map { it.packageName }.toSet()
         val shown = apps.filter { search.isBlank() || it.label.contains(search, ignoreCase = true) }
@@ -66,7 +66,7 @@ fun AppPickerScreen(groupId: String, onBack: () -> Unit) {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                label = { Text("Search") },
+                label = { Text("Search your apps") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             )
@@ -89,7 +89,7 @@ fun AppPickerScreen(groupId: String, onBack: () -> Unit) {
                     ) {
                         Text(app.label)
                         Text(
-                            if (alreadyBlocked) "Already blocked" else app.packageName,
+                            if (alreadyBlocked) "Already blocked in this group" else app.packageName,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

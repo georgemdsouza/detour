@@ -7,17 +7,19 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,15 +37,23 @@ import com.georgedsouza.detour.blocking.BlockerAccessibilityService
 import com.georgedsouza.detour.blocking.MediaControlListener
 import com.georgedsouza.detour.core.BlockStateEngine
 import com.georgedsouza.detour.system.logging.AppLog
-import com.georgedsouza.detour.ui.common.DetourScaffold
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.NavRow
+import com.georgedsouza.detour.ui.common.PrimaryButton
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.Section
+import com.georgedsouza.detour.ui.common.SignPanel
 import com.georgedsouza.detour.ui.common.dayTimeFormat
 import com.georgedsouza.detour.ui.common.describeDuration
 import com.georgedsouza.detour.ui.common.launchEdit
 import com.georgedsouza.detour.ui.common.rememberNow
 import com.georgedsouza.detour.ui.common.timeFormat
+import com.georgedsouza.detour.ui.theme.Palette
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM")
 
 @Composable
 fun HomeScreen(onOpenGroups: () -> Unit, onOpenHistory: () -> Unit, onPause: () -> Unit) {
@@ -72,85 +82,96 @@ fun HomeScreen(onOpenGroups: () -> Unit, onOpenHistory: () -> Unit, onPause: () 
         if (granted) app.appScope.launch { app.refreshStatus() }
     }
 
-    DetourScaffold(title = "Detour", onBack = null, snackbar = snackbar) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { innerPadding ->
         Column(
-            modifier = Modifier.padding(innerPadding).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             val snap = snapshot
             val activeGroup = snap?.activeGroup
             val state = snap?.stateAt(now)
 
-            Section("Right now") {
-                val pausedUntil = state?.pausedUntil
-                when {
-                    snap == null || activeGroup == null || state == null -> Text("Loading…")
-                    state.blocking -> {
-                        val until = state.until
-                        Text("🔒 Blocking until ${until?.format(timeFormat)}", style = MaterialTheme.typography.titleLarge)
-                        if (until != null) Text("${describeDuration(now, until)} left")
-                    }
-                    pausedUntil != null -> {
-                        Text("⏸ Paused until ${pausedUntil.format(timeFormat)}", style = MaterialTheme.typography.titleLarge)
-                        Text("${describeDuration(now, pausedUntil)} left")
-                    }
-                    else -> {
-                        Text("Not blocking", style = MaterialTheme.typography.titleLarge)
-                        val next = BlockStateEngine.nextChange(now, activeGroup, snap.focusAt(now), snap.pauses)
-                        Text(if (next != null) "Next block ${next.format(dayTimeFormat)}" else "No blocks scheduled")
-                    }
+            Text("Detour", style = MaterialTheme.typography.headlineLarge)
+            Hint(now.format(dateFormat))
+            Spacer(Modifier.height(24.dp))
+
+            // The one thing this screen is for: are you blocked right now, and until when?
+            val pausedUntil = state?.pausedUntil
+            val groupNames = state?.enforcingGroups.orEmpty().joinToString(" and ") { it.name }
+            when {
+                snap == null || activeGroup == null || state == null -> Hint("Loading…")
+                state.blocking -> SignPanel {
+                    Text("Blocking until", style = MaterialTheme.typography.titleMedium)
+                    Text(state.until?.format(timeFormat).orEmpty(), style = MaterialTheme.typography.displayLarge)
+                    state.until?.let { Text("${describeDuration(now, it)} to go · $groupNames", style = MaterialTheme.typography.bodyMedium) }
+                    Spacer(Modifier.height(6.dp))
+                    QuietButton("Take a pause…", onClick = onPause, color = Palette.Asphalt)
                 }
-                if (state != null && state.enforcingGroups.isNotEmpty()) {
-                    Text("Enforcing: ${state.enforcingGroups.joinToString { it.name }}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (state?.blocking == true) {
-                    OutlinedButton(onClick = onPause, modifier = Modifier.fillMaxWidth()) { Text("Pause…") }
-                }
-                val runningFocus = snap?.focusAt(now)
-                if (runningFocus != null) {
+                pausedUntil != null -> {
+                    Text("Paused", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "Focus now (${runningFocus.group.name}) until ${runningFocus.end.format(timeFormat)}",
+                        "Blocking comes back at ${pausedUntil.format(timeFormat)}, in ${describeDuration(now, pausedUntil)}.",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                else -> {
+                    Text("Nothing's blocked", style = MaterialTheme.typography.headlineMedium)
+                    val next = BlockStateEngine.nextChange(now, activeGroup, snap.focusAt(now), snap.pauses)
+                    Text(
+                        if (next != null) "${activeGroup.name} starts again ${next.format(dayTimeFormat)}." else "${activeGroup.name} has no times set.",
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    Button(onClick = { showFocusDialog = true }, enabled = snap != null, modifier = Modifier.fillMaxWidth()) {
-                        Text("Focus now…")
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            val runningFocus = snap?.focusAt(now)
+            if (runningFocus != null) {
+                Hint("Focus now with ${runningFocus.group.name} runs until ${runningFocus.end.format(timeFormat)}.")
+            } else {
+                PrimaryButton("Focus now", onClick = { showFocusDialog = true }, enabled = snap != null)
+            }
+
+            Spacer(Modifier.height(20.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NavRow("Groups", detail = activeGroup?.name, onClick = onOpenGroups)
+            NavRow("Sites you've visited", onClick = onOpenHistory)
+
+            // Only bring up setup when something needs doing.
+            val problems = buildList {
+                if (!serviceEnabled) add(Triple("Detour can't block anything until its accessibility service is on.", "Open Accessibility settings") {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                })
+                if (!mediaControlEnabled) add(Triple("Blocked videos may keep playing without notification access.", "Open Notification access") {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                })
+                if (!notificationsAllowed && Build.VERSION.SDK_INT >= 33) add(Triple("Allow notifications to see the block status in your notification shade.", "Allow notifications") {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                })
+            }
+            if (problems.isNotEmpty()) {
+                Section("Needs your attention") {
+                    for ((message, action, onClick) in problems) {
+                        Text(message, style = MaterialTheme.typography.bodyLarge)
+                        QuietButton(action, onClick = onClick)
                     }
                 }
             }
 
-            Section("Groups") {
-                Text("Active group: ${activeGroup?.name ?: "…"}")
-                OutlinedButton(onClick = onOpenGroups, modifier = Modifier.fillMaxWidth()) { Text("Groups, schedules and blocked lists") }
-                OutlinedButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) { Text("Visited sites") }
-            }
-
-            Section("Setup") {
-                Text(if (serviceEnabled) "✅ Blocker service enabled" else "❌ Blocker service disabled")
-                if (!serviceEnabled) {
-                    OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
-                        Text("Open Accessibility settings")
-                    }
-                }
-                Text(if (mediaControlEnabled) "✅ Notification access (pauses blocked videos)" else "❌ Notification access off: blocked videos can keep playing")
-                if (!mediaControlEnabled) {
-                    OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
-                        Text("Open Notification access settings")
-                    }
-                }
-                Text(if (notificationsAllowed) "✅ Status notification allowed" else "❌ Notifications off: no status notification")
-                if (!notificationsAllowed && Build.VERSION.SDK_INT >= 33) {
-                    OutlinedButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                        Text("Allow notifications")
-                    }
-                }
-                val detailedUntil = AppLog.detailedUntil?.takeIf { it.isAfter(now) }
-                OutlinedButton(onClick = {
-                    AppLog.detailedUntil = LocalDateTime.now().plusHours(1)
-                    AppLog.i("App", "Detailed logging on for 1 hour")
-                }) {
-                    Text(if (detailedUntil != null) "Detailed logging on until ${detailedUntil.format(timeFormat)}" else "Detailed logging (1 h)")
-                }
+            Spacer(Modifier.height(28.dp))
+            val detailedUntil = AppLog.detailedUntil?.takeIf { it.isAfter(now) }
+            TextButton(onClick = {
+                AppLog.detailedUntil = LocalDateTime.now().plusHours(1)
+                AppLog.i("App", "Detailed logging on for 1 hour")
+            }) {
+                Text(
+                    if (detailedUntil != null) "Detailed logging on until ${detailedUntil.format(timeFormat)}" else "Turn on detailed logging for an hour",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

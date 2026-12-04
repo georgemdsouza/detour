@@ -13,7 +13,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +33,8 @@ import com.georgedsouza.detour.core.Matcher
 import com.georgedsouza.detour.core.Target
 import com.georgedsouza.detour.data.DetourRepository
 import com.georgedsouza.detour.ui.common.DetourScaffold
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.QuietButton
 import kotlinx.coroutines.launch
 
 /** Domains seen in supported browsers over the last 30 days, with a quick way to block them. */
@@ -48,46 +49,46 @@ fun VisitedSitesScreen(onBack: () -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
 
-    DetourScaffold(title = "Visited sites", onBack = onBack, snackbar = snackbar) { innerPadding ->
+    DetourScaffold(title = "Sites you've visited", onBack = onBack, snackbar = snackbar) { innerPadding ->
         val snap = snapshot ?: return@DetourScaffold
         LazyColumn(Modifier.padding(innerPadding), contentPadding = PaddingValues(vertical = 8.dp)) {
             item {
-                Text(
-                    "Domains only, from Chrome, Samsung Internet, Firefox, Brave and Edge. Kept for 30 days on this phone.",
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Hint(
+                    "Just the site names, never the pages. Collected from Chrome, Samsung Internet, Firefox, Brave and Edge, kept on this phone for 30 days.",
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
             if (sites.isEmpty()) {
-                item { Text("Nothing recorded yet.", Modifier.padding(16.dp)) }
+                item { Hint("Nothing yet. Sites show up here as you browse.", Modifier.padding(20.dp)) }
             }
             items(sites, key = { it.domain }) { site ->
                 val blockedIn = groupsBlocking(site.domain, snap.groups)
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(site.domain)
+                        Text(site.domain, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "${site.weekVisits} this week · ${site.totalVisits} in 30 days",
+                            visitsText(site.weekVisits, site.totalVisits),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (blockedIn.isNotEmpty()) {
                             Text(
-                                "Already blocked in: ${blockedIn.joinToString { it.name }}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                "Blocked in ${blockedIn.joinToString(" and ") { it.name }}",
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         }
                     }
-                    TextButton(onClick = { picking = site.domain }) { Text("➕ Block") }
+                    TextButton(onClick = { picking = site.domain }) { Text("Block…") }
                 }
-                HorizontalDivider()
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
             item {
-                OutlinedButton(onClick = { confirmClear = true }, modifier = Modifier.padding(16.dp)) { Text("Clear history") }
+                if (sites.isNotEmpty()) {
+                    QuietButton("Clear this history", onClick = { confirmClear = true }, modifier = Modifier.padding(20.dp))
+                }
             }
         }
 
@@ -102,7 +103,7 @@ fun VisitedSitesScreen(onBack: () -> Unit) {
                     val rule = DetourRepository.normaliseDomain(domain) ?: domain
                     scope.launch {
                         repository.addDomainToGroups(rule, groupIds)
-                        snackbar.showSnackbar("Blocking $rule")
+                        snackbar.showSnackbar("Added $rule")
                     }
                 },
                 onDismiss = { picking = null },
@@ -113,8 +114,8 @@ fun VisitedSitesScreen(onBack: () -> Unit) {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear history?") },
-            text = { Text("Deletes every visited site record. Your blocked lists aren't affected.") },
+            title = { Text("Clear this history?") },
+            text = { Text("The list of sites is deleted. What you've blocked stays as it is.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
@@ -156,12 +157,18 @@ private fun GroupPickerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = blocking || group.id in chosen, onCheckedChange = null, enabled = !blocking)
-                        Text(if (blocking) "${group.name} (already blocked)" else group.name)
+                        Text(if (blocking) "${group.name} (already blocks it)" else group.name)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(chosen) }, enabled = chosen.isNotEmpty()) { Text("Block") } },
+        confirmButton = { TextButton(onClick = { onConfirm(chosen) }, enabled = chosen.isNotEmpty()) { Text("Add") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** "5 visits this week, 12 this month" */
+private fun visitsText(week: Int, total: Int): String {
+    val thisWeek = if (week == 1) "1 visit this week" else "$week visits this week"
+    return if (total == week) thisWeek else "$thisWeek, $total in the last 30 days"
 }

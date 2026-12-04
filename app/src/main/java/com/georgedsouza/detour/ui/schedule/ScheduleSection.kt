@@ -28,7 +28,10 @@ import com.georgedsouza.detour.DetourApp
 import com.georgedsouza.detour.core.Edit
 import com.georgedsouza.detour.core.Group
 import com.georgedsouza.detour.core.TimeBlock
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.Section
+import com.georgedsouza.detour.ui.theme.TimeFont
 import com.georgedsouza.detour.ui.common.describeDays
 import com.georgedsouza.detour.ui.common.launchEdit
 import com.georgedsouza.detour.ui.common.shortName
@@ -44,15 +47,18 @@ fun ScheduleSection(group: Group, locked: Boolean, scope: CoroutineScope, snackb
     // The block being edited: null = dialog closed; a block with id 0 = adding a new one.
     var editing by remember { mutableStateOf<TimeBlock?>(null) }
 
-    Section("Schedule") {
+    Section("When it blocks") {
         if (group.timeBlocks.isEmpty()) {
-            Text("No time blocks. This group only blocks during Focus now.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Hint("No times set. This group only blocks when you start Focus now with it.")
         }
         for (block in group.timeBlocks.sortedBy { it.start }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${block.start.format(timeFormat)}–${block.end.format(timeFormat)}${if (block.end <= block.start) " (next day)" else ""}")
-                    Text(describeDays(block.days), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${block.start.format(timeFormat)}–${block.end.format(timeFormat)}",
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = TimeFont),
+                    )
+                    Hint(describeDays(block.days) + if (block.end <= block.start) ", ending the next morning" else "")
                 }
                 TextButton(onClick = { editing = block }) { Text("Edit") }
                 TextButton(
@@ -61,11 +67,11 @@ fun ScheduleSection(group: Group, locked: Boolean, scope: CoroutineScope, snackb
                 ) { Text("Remove") }
             }
         }
-        OutlinedButton(onClick = {
+        QuietButton("Add a time", onClick = {
             editing = TimeBlock(DayOfWeek.entries.take(5).toSet(), LocalTime.of(9, 0), LocalTime.of(17, 0))
-        }) { Text("Add time block") }
+        })
         if (locked && group.timeBlocks.isNotEmpty()) {
-            Text("While blocking, time blocks can only be made longer.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Hint("While it's blocking, times can be made longer but not shorter.")
         }
     }
 
@@ -93,15 +99,22 @@ private fun TimeBlockDialog(initial: TimeBlock, onSave: (TimeBlock) -> Unit, onD
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial.id == 0L) "Add time block" else "Edit time block") },
+        title = { Text(if (initial.id == 0L) "Add a time" else "Change this time") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (day in DayOfWeek.entries) {
+                        val selected = day in days
                         FilterChip(
-                            selected = day in days,
-                            onClick = { days = if (day in days) days - day else days + day },
+                            selected = selected,
+                            onClick = { days = if (selected) days - day else days + day },
                             label = { Text(shortName(day)) },
+                            // A tick makes chosen days obvious; the chip's own shading is faint.
+                            leadingIcon = if (selected) {
+                                { Text("✓") }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -109,9 +122,12 @@ private fun TimeBlockDialog(initial: TimeBlock, onSave: (TimeBlock) -> Unit, onD
                     OutlinedButton(onClick = { picking = "start" }) { Text("From ${start.format(timeFormat)}") }
                     OutlinedButton(onClick = { picking = "end" }) { Text("To ${end.format(timeFormat)}") }
                 }
-                if (end <= start) {
-                    Text("Ends the next morning. It counts as the day it starts.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                // Always shown and always two lines tall, so the dialog doesn't jump when the times change.
+                Text(
+                    if (end <= start) "Ends the next morning. It counts as the day it starts." else "Starts and ends the same day.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 2,
+                )
             }
         },
         confirmButton = {

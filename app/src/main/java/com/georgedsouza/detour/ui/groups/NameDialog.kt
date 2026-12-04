@@ -18,7 +18,7 @@ fun NameDialog(title: String, initial: String, onSave: (String) -> Unit, onDismi
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
+            OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Name, e.g. Work or Evenings") }, singleLine = true)
         },
         confirmButton = { TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

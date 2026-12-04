@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +25,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.georgedsouza.detour.DetourApp
 import com.georgedsouza.detour.core.LockDecision
 import com.georgedsouza.detour.system.logging.AppLog
+import com.georgedsouza.detour.ui.common.Hint
+import com.georgedsouza.detour.ui.common.PrimaryButton
+import com.georgedsouza.detour.ui.common.QuietButton
 import com.georgedsouza.detour.ui.common.rememberNow
 import kotlinx.coroutines.delay
 
@@ -57,7 +60,10 @@ fun PauseFlow(onPaused: () -> Unit, onCancel: () -> Unit, modifier: Modifier = M
             countdown = current.copy(secondsLeft = current.secondsLeft - 1)
         } else {
             when (val decision = app.repository.startPause(current.minutes)) {
-                LockDecision.Allowed -> onPaused()
+                LockDecision.Allowed -> {
+                    countdown = null // So leaving the screen now isn't logged as a cancel.
+                    onPaused()
+                }
                 is LockDecision.Refused -> {
                     error = decision.reason
                     countdown = null
@@ -76,36 +82,37 @@ fun PauseFlow(onPaused: () -> Unit, onCancel: () -> Unit, modifier: Modifier = M
         when {
             snapshot == null -> Text("Loading…")
             running != null -> {
-                Text("Pausing for ${running.minutes} min in", style = MaterialTheme.typography.titleMedium)
+                Text("Your ${running.minutes}-minute pause starts in", style = MaterialTheme.typography.titleMedium)
                 Text("${running.secondsLeft}", style = MaterialTheme.typography.displayLarge)
-                Text("Still want this? Leaving this screen cancels the pause.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = {
+                Hint("Still want it? If you leave this screen, the pause is called off.")
+                Spacer(Modifier.height(8.dp))
+                QuietButton("Never mind", onClick = {
                     AppLog.i("Pause", "Countdown cancelled")
                     countdown = null
                     onCancel()
-                }) { Text("Never mind") }
+                })
             }
             options == null -> {
-                Text("Nothing is blocking right now.", style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = onCancel) { Text("Back") }
+                Text("Nothing's blocked right now, so there's nothing to pause.", style = MaterialTheme.typography.titleMedium)
+                QuietButton("Back", onClick = onCancel)
             }
             !options.canPause -> {
-                Text("No pauses left today", style = MaterialTheme.typography.titleMedium)
-                Text("They reset at midnight.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = onCancel) { Text("Back") }
+                Text("No pauses left today", style = MaterialTheme.typography.headlineSmall)
+                Hint("You get more at midnight.")
+                QuietButton("Back", onClick = onCancel)
             }
             else -> {
-                Text("Pause blocking", style = MaterialTheme.typography.headlineSmall)
-                val plural = if (options.remainingToday == 1) "pause" else "pauses"
-                Text("${options.remainingToday} $plural left today", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Pause for how long?", style = MaterialTheme.typography.headlineMedium)
+                Hint(if (options.remainingToday == 1) "This is your last pause today." else "You have ${options.remainingToday} pauses left today.")
+                Spacer(Modifier.height(8.dp))
                 for (minutes in options.durationsMinutes) {
-                    Button(onClick = {
+                    PrimaryButton("$minutes minutes", onClick = {
                         error = null
                         AppLog.i("Pause", "Countdown started for $minutes min (${options.countdownSeconds} s)")
                         countdown = Countdown(minutes, options.countdownSeconds)
-                    }, modifier = Modifier.fillMaxWidth()) { Text("$minutes minutes") }
+                    })
                 }
-                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                QuietButton("Keep blocking", onClick = onCancel, modifier = Modifier.fillMaxWidth())
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

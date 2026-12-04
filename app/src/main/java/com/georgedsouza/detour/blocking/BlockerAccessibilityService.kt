@@ -17,6 +17,7 @@ import com.georgedsouza.detour.DetourApp
 import com.georgedsouza.detour.core.BlockState
 import com.georgedsouza.detour.core.BlockStateEngine
 import com.georgedsouza.detour.core.BlockedItem
+import com.georgedsouza.detour.core.Match
 import com.georgedsouza.detour.core.Matcher
 import com.georgedsouza.detour.core.Target
 import com.georgedsouza.detour.data.Snapshot
@@ -118,7 +119,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (!state.blocking) return
 
         if (pkg in unsupportedBrowsers) {
-            bounce("BLOCKED $pkg (unsupported browser)", state, reason = "Browsers other than Chrome, Samsung Internet, Firefox, Brave and Edge are blocked during a block")
+            bounce("BLOCKED $pkg (unsupported browser)", state, reason = "During a block, only Chrome, Samsung Internet, Firefox, Brave and Edge can be used.")
             return
         }
 
@@ -127,8 +128,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             if (logAllowed) AppLog.i(TAG, "allowed $pkg (enforcing: ${state.enforcingGroups.joinToString { snap.nameOf(it) }})")
             return
         }
-        val reason = "${snap.nameOf(match.group)} · ${describe(match.item)}"
-        bounce("BLOCKED $pkg ($reason)", state, reason, pauseApp = pkg)
+        bounce("BLOCKED $pkg (${snap.nameOf(match.group)} · ${describe(match.item)})", state, blockScreenText(match, snap), pauseApp = pkg)
     }
 
     /**
@@ -182,7 +182,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     private val boundaryCheck = Runnable {
         val (snap, state) = currentState() ?: return@Runnable
-        AppLog.i(TAG, "Block state changed: ${if (state.blocking) "blocking, enforcing ${state.enforcingGroups.joinToString { snap.nameOf(it) }}" else "not blocking"}")
+        AppLog.i(TAG, "Block state changed: ${if (state.blocking) "blocking, enforcing ${state.enforcingGroups.joinToString { snap.nameOf(it) }}" else "not blocking"} (in front: ${foregroundPackage ?: "unknown"})")
         recheck.run()
         checkPictureInPicture()
         scheduleBoundaryCheck()
@@ -207,7 +207,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             // Locks hold during a pause too, or pausing would let you switch Detour off.
             if (state.enforcingGroups.isEmpty()) return
             if (SettingsGuard.isGuardedScreen(root, pkg, appLabel = applicationInfo.loadLabel(packageManager).toString())) {
-                bounce("BLOCKED $pkg (Detour settings page)", state, reason = "Detour's settings are locked until the block ends")
+                bounce("BLOCKED $pkg (Detour settings page)", state, reason = "Detour's settings stay locked until the block ends.")
             }
         }
     }
@@ -225,8 +225,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (!state.blocking) return
         val match = Matcher.match(Target.Site(domain), state.enforcingGroups) ?: return
 
-        val reason = "${snap.nameOf(match.group)} · ${describe(match.item)}"
-        bounce("BLOCKED $domain in $browser ($reason)", state, reason, leaveSiteIn = browser)
+        bounce("BLOCKED $domain in $browser (${snap.nameOf(match.group)} · ${describe(match.item)})", state, blockScreenText(match, snap), leaveSiteIn = browser)
     }
 
     /**
@@ -286,6 +285,17 @@ class BlockerAccessibilityService : AccessibilityService() {
         val snap = snapshot ?: return null
         val state = snap.stateAt(LocalDateTime.now()) ?: return null
         return snap to state
+    }
+
+    /** What the block screen says, e.g. "YouTube is blocked by Work." */
+    private fun blockScreenText(match: Match, snap: Snapshot): String {
+        val what = when (val item = match.item) {
+            is BlockedItem.PresetItem -> item.preset.displayName
+            is BlockedItem.App -> runCatching { packageManager.getApplicationInfo(item.packageName, 0).loadLabel(packageManager).toString() }
+                .getOrDefault(item.packageName)
+            is BlockedItem.Domain -> item.domain
+        }
+        return "$what is blocked by ${snap.nameOf(match.group)}."
     }
 
     private fun describe(item: BlockedItem): String = when (item) {

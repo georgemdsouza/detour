@@ -77,11 +77,11 @@ Groups that are not enforcing can be edited freely at any time.
 
 ## Block screen
 
-Full-screen activity shown when a blocked app or domain is hit:
+Full-screen activity shown when a blocked app or domain is hit, styled as a yellow diversion sign (yellow is used only while a block is in force):
 
 - Time remaining in the current block.
 - **Pause** → countdown flow (if pauses remain).
-- **Close** → home screen.
+- **Go to home screen** → home screen.
 - **Read something useful** → opens the feed.
 
 ## Feed
