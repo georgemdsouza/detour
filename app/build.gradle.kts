@@ -37,6 +37,11 @@ android {
     }
 }
 
+ksp {
+    // Room writes each database version's schema here (checked in), for writing migrations.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core.ktx)

@@ -31,6 +31,21 @@
             </intent-filter>
         </activity>
 
+        <!-- "Share → Detour" from other apps saves the link for later. No screen of its own. -->
+        <activity
+            android:name=".share.ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Save to Detour"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Own task and hidden from Recents, so it can't be swiped back to the blocked app. -->
         <activity
             android:name=".blocking.BlockActivity"

@@ -56,7 +56,7 @@ import java.time.format.DateTimeFormatter
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM")
 
 @Composable
-fun HomeScreen(onOpenGroups: () -> Unit, onOpenHistory: () -> Unit, onPause: () -> Unit) {
+fun HomeScreen(onOpenFeed: () -> Unit, onOpenGroups: () -> Unit, onOpenHistory: () -> Unit, onPause: () -> Unit) {
     val context = LocalContext.current
     val app = remember { DetourApp.from(context) }
     val scope = rememberCoroutineScope()
@@ -137,6 +137,7 @@ fun HomeScreen(onOpenGroups: () -> Unit, onOpenHistory: () -> Unit, onPause: () 
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NavRow("Reading", detail = "Saved links and papers", onClick = onOpenFeed)
             NavRow("Groups", detail = activeGroup?.name, onClick = onOpenGroups)
             NavRow("Sites you've visited", onClick = onOpenHistory)
 

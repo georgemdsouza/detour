@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="html">ArXiv Query: search_query=all:"speculative decoding"</title>
+  <entry>
+    <id>http://arxiv.org/abs/2412.01234v2</id>
+    <updated>2024-12-03T10:00:00Z</updated>
+    <published>2024-12-02T18:59:59Z</published>
+    <title>Faster Inference with
+      Speculative Decoding</title>
+    <summary>  We show that   draft models
+  speed up decoding.
+</summary>
+    <author><name>Ada Lovelace</name></author>
+    <author><name>Alan Turing</name></author>
+    <link href="http://arxiv.org/abs/2412.01234v2" rel="alternate" type="text/html"/>
+    <arxiv:primary_category xmlns:arxiv="http://arxiv.org/schemas/atom" term="cs.CL"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/hep-th/9901001v1</id>
+    <published>1999-01-01T00:00:00Z</published>
+    <title>An old-style identifier</title>
+    <summary>Short.</summary>
+    <author><name>Grace Hopper</name></author>
+  </entry>
+</feed>

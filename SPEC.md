@@ -106,6 +106,8 @@ Reading:
 - Items open in an **in-app WebView reader** (no address bar).
 - arXiv items prefer the HTML version (`arxiv.org/html/<id>`), falling back to PDF.
 - Overflow menu: **Open in browser**.
+- The reader is a browser the blocker can't see into, so it checks for itself: while a block is in force it won't load a site the enforcing groups block, including links followed inside it.
+- When arXiv has no HTML version (404), the PDF is downloaded once and drawn page by page inside the reader.
 
 Paper source is behind an interface so Semantic Scholar etc. can be added later.
 

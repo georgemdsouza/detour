@@ -3,6 +3,8 @@ package com.georgedsouza.detour
 import android.app.Application
 import android.content.Context
 import com.georgedsouza.detour.data.DetourRepository
+import com.georgedsouza.detour.data.FeedRepository
+import com.georgedsouza.detour.data.papers.ArxivSource
 import com.georgedsouza.detour.core.BlockStateEngine
 import com.georgedsouza.detour.data.Snapshot
 import com.georgedsouza.detour.data.db.DetourDatabase
@@ -29,13 +31,18 @@ class DetourApp : Application() {
     lateinit var repository: DetourRepository
         private set
 
+    lateinit var feed: FeedRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
         CrashHandler.install(this)
         AppLog.init(this)
         AppLog.i("App", "Process started")
 
-        repository = DetourRepository(DetourDatabase.create(this).dao())
+        val database = DetourDatabase.create(this)
+        repository = DetourRepository(database.dao())
+        feed = FeedRepository(database.feedDao(), ArxivSource(), getSharedPreferences("feed", MODE_PRIVATE))
         StatusNotifier.createChannel(this)
         appScope.launch {
             repository.ensureSeeded()

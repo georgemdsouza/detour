@@ -89,3 +89,40 @@ data class VisitedSite(
     /** ISO local date-time. */
     val lastVisited: String,
 )
+
+/** A keyword searched on arXiv, e.g. "speculative decoding". */
+@Entity(tableName = "topics", indices = [Index(value = ["keyword"], unique = true)])
+data class TopicEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val keyword: String,
+)
+
+/** A cached arXiv result. Kept after it's read or dismissed so it doesn't come back as new. */
+@Entity(tableName = "papers")
+data class PaperEntity(
+    @PrimaryKey val arxivId: String,
+    val title: String,
+    /** One name per line (names can contain commas). */
+    val authors: String,
+    val abstract: String,
+    /** ISO date. */
+    val published: String,
+    /** ISO local date-time. */
+    val fetchedAt: String,
+    val opened: Boolean = false,
+    val dismissed: Boolean = false,
+)
+
+/** A link saved to read later. */
+@Entity(tableName = "saved_links")
+data class SavedLinkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val url: String,
+    val title: String,
+    /** ISO local date-time. */
+    val addedAt: String,
+    val opened: Boolean = false,
+    val done: Boolean = false,
+    /** Set when starred from an arXiv result. */
+    val arxivId: String? = null,
+)

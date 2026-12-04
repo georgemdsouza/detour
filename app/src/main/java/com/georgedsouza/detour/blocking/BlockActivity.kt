@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.georgedsouza.detour.DetourApp
+import com.georgedsouza.detour.MainActivity
 import com.georgedsouza.detour.ui.common.describeDuration
 import com.georgedsouza.detour.ui.common.rememberNow
 import com.georgedsouza.detour.ui.common.timeFormat
@@ -54,7 +56,7 @@ import com.georgedsouza.detour.ui.theme.DetourTheme
 import com.georgedsouza.detour.ui.theme.Palette
 import java.time.LocalDateTime
 
-/** Shown over a blocked app, styled as a diversion sign. "Read something useful" arrives with the feed. */
+/** Shown over a blocked app, styled as a diversion sign. */
 class BlockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +90,7 @@ class BlockActivity : ComponentActivity() {
                             until = until,
                             reason = reason,
                             onPause = { pausing = true },
+                            onRead = ::openFeed,
                             onClose = ::goHome,
                             modifier = Modifier.padding(innerPadding),
                         )
@@ -95,6 +98,11 @@ class BlockActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun openFeed() {
+        startActivity(MainActivity.openFeedIntent(this))
+        finish()
     }
 
     private fun goHome() {
@@ -119,6 +127,7 @@ private fun BlockScreen(
     until: LocalDateTime?,
     reason: String,
     onPause: () -> Unit,
+    onRead: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -160,21 +169,28 @@ private fun BlockScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+        // The detour itself: the suggested road is the main button.
         Button(
-            onClick = onClose,
+            onClick = onRead,
             shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Palette.Diversion),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) { Text("Read something useful") }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onClose,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(2.dp, ink),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) { Text("Go to home screen") }
         if (pauseOptions != null) {
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            TextButton(
                 onClick = onPause,
                 enabled = pauseOptions.canPause,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(2.dp, if (pauseOptions.canPause) ink else ink.copy(alpha = 0.35f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 Text(
                     when {
