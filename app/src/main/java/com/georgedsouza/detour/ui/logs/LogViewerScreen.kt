@@ -29,6 +29,19 @@ import kotlinx.coroutines.withContext
 
 private val levels = listOf("All", "INFO", "WARN", "ERROR")
 
+/** One log line split into its parts. Stack-trace lines have no time, level or component. */
+private data class LogLine(val time: String?, val level: String, val component: String, val message: String)
+
+// Matches "2026-12-11 09:57:47.363 INFO  App        Detailed logging off".
+private val linePattern = Regex("""^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})\.\d{3} (\S+)\s+(\S+)\s+(.*)$""")
+
+private fun parseLine(raw: String): LogLine {
+    val match = linePattern.find(raw) ?: return LogLine(null, "", "", raw)
+    // destructured lets us name the regex groups in one go: (time, level, component, message).
+    val (time, level, component, message) = match.destructured
+    return LogLine(time, level, component, message)
+}
+
 /** The last 24 hours of the log, newest first. */
 @Composable
 fun LogViewerScreen(onBack: () -> Unit) {
@@ -36,8 +49,17 @@ fun LogViewerScreen(onBack: () -> Unit) {
     val lines by produceState(initialValue = emptyList<String>()) {
         value = withContext(Dispatchers.IO) { AppLog.readLines().asReversed() }
     }
-    // A line's level sits after the 23-character timestamp, e.g. "... 10:58:50.190 WARN  Browser ...".
-    val shown = if (level == "All") lines else lines.filter { it.drop(24).startsWith(level) }
+    val parsed = remember(lines) {
+        // Lines are newest first, so a stack trace's lines come before its ERROR line. Walk
+        // oldest first so each stack-trace line takes the level of the line it belongs to.
+        var lastLevel = ""
+        lines.asReversed().map { raw ->
+            val line = parseLine(raw)
+            if (line.time != null) lastLevel = line.level
+            line.copy(level = lastLevel)
+        }.asReversed()
+    }
+    val shown = if (level == "All") parsed else parsed.filter { it.level == level }
 
     DetourScaffold(title = "Log", onBack = onBack) { innerPadding ->
         Column(Modifier.padding(innerPadding)) {
@@ -52,13 +74,21 @@ fun LogViewerScreen(onBack: () -> Unit) {
             if (shown.isEmpty()) Hint("Nothing here.", Modifier.padding(20.dp))
             LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
                 items(shown) { line ->
-                    val color = when {
-                        line.drop(24).startsWith("ERROR") || line.drop(24).startsWith("WARN") -> MaterialTheme.colorScheme.error
-                        line.drop(24).startsWith("DEBUG") -> MaterialTheme.colorScheme.onSurfaceVariant
-                        else -> MaterialTheme.colorScheme.onSurface
+                    val warning = line.level == "WARN" || line.level == "ERROR"
+                    Column(Modifier.padding(vertical = 6.dp)) {
+                        if (line.time != null) {
+                            Text(
+                                "${line.time} · ${line.level.lowercase()} · ${line.component}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = TimeFont),
+                                color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            line.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        )
                     }
-                    // Drop the date: the viewer only shows the last 24 hours.
-                    Text(line.drop(11), style = MaterialTheme.typography.bodySmall.copy(fontFamily = TimeFont), color = color, modifier = Modifier.padding(vertical = 3.dp))
                 }
             }
         }

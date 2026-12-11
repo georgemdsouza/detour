@@ -87,7 +87,7 @@ object LogExport {
                 " · Notification access: ${status("notificationAccess")} · Notifications: ${status("notifications")}",
             "Battery unrestricted: ${status("battery")} · Never sleeping: ${status("neverSleeping")}" +
                 " · Advanced Protection off: ${status("advancedProtection")} · Auto Blocker off: ${status("autoBlocker")}",
-            "Active group: ${snap.activeGroup?.name ?: "-"} · Enforcing now: [${state?.enforcingGroups.orEmpty().joinToString { it.name }}]" +
+            "Active group: ${snap.activeGroup?.name ?: "-"} · Enforcing now: ${state?.enforcingGroups.orEmpty().joinToString { it.name }.ifEmpty { "none" }}" +
                 (if (state?.pausedUntil != null) " (paused until ${state.pausedUntil})" else ""),
             "Pauses used today: $pausesToday" + (pausesLeft?.let { ", $it left" } ?: ""),
             "Detailed logging: ${AppLog.detailedUntil?.takeIf { it.isAfter(now) }?.let { "ON until $it" } ?: "OFF"}" +

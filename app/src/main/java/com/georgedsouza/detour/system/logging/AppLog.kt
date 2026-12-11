@@ -53,7 +53,11 @@ object AppLog {
      * main thread.
      */
     fun readLines(): List<String> =
-        writer.submit<List<String>> { logFile?.takeIf { it.exists() }?.readLines().orEmpty() }.get()
+        writer.submit<List<String>> {
+            // Prune first, so lines from days ago never show up in the viewer or a shared log.
+            prune()
+            logFile?.takeIf { it.exists() }?.readLines().orEmpty()
+        }.get()
 
     fun i(component: String, message: String) = write("INFO", component, message)
 
@@ -82,10 +86,13 @@ object AppLog {
         if (!file.exists()) return
 
         val cutoff = LocalDateTime.now().minusHours(MAX_AGE_HOURS)
+        // Continuation lines (e.g. stack traces) have no timestamp of their own, so they follow
+        // whatever was decided for the line above them.
+        var keepingCurrent = true
         val lines = file.readLines().filter { line ->
             val time = runCatching { LocalDateTime.parse(line.take(23), timestampFormat) }.getOrNull()
-            // Keep continuation lines (e.g. stack traces) that have no timestamp of their own.
-            time == null || time.isAfter(cutoff)
+            if (time != null) keepingCurrent = time.isAfter(cutoff)
+            keepingCurrent
         }.toMutableList()
 
         var size = lines.sumOf { it.length + 1L }

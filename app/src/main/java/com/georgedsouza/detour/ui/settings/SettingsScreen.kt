@@ -108,7 +108,9 @@ fun SettingsScreen(onOpenLogs: () -> Unit, onBack: () -> Unit) {
 
 @Composable
 private fun CheckRow(check: SetupCheck, context: Context, onTicked: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The divider goes above each row: the Section already draws one below the last.
+        HorizontalDivider(Modifier.padding(bottom = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StateMark(check.state)
             Text(check.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -133,7 +135,6 @@ private fun CheckRow(check: SetupCheck, context: Context, onTicked: () -> Unit) 
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
