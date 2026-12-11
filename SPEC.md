@@ -127,7 +127,7 @@ Local, per day:
 - Pauses used and minutes paused.
 - Papers / links opened.
 
-Shown as a **Today / This week** card on the home screen.
+Shown as a **Today / This week** card on the home screen, with the most-blocked apps and sites this week. Stats and pause records are kept for **60 days**.
 
 ## Logging & crash reports
 
@@ -176,6 +176,8 @@ First-run checklist (✅/❌ with a button deep-linking to the right settings pa
 - Notifications permission granted.
 - Advanced Protection mode off (it can disable non-accessibility AccessibilityService use).
 - Samsung **Auto Blocker** off (it blocks sideloaded installs and USB debugging).
+
+The checklist lives at the top of **Settings**. On first run, the app opens Settings while any item is still to do; Home shows "N to set up" on the Settings row. Items Android won't let an app read (Never sleeping apps, Auto Blocker, and Advanced Protection before Android 16) show **?** with a "Done" tick box the user sets themselves.
 
 Ongoing notification showing current state, e.g. "Blocking until 18:00", "Paused" with a live countdown, or "Not blocking · next block Mon 09:00". Exact alarms at each boundary (block start/end, pause end) keep it current, and are set again after a reboot.
 

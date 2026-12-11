@@ -87,6 +87,19 @@ interface DetourDao {
     @Query("DELETE FROM domain_visits WHERE day < :day")
     suspend fun deleteVisitsBefore(day: String)
 
+    @Insert
+    suspend fun insertStatEvent(event: StatEventEntity)
+
+    /** Events since [since] (ISO date-time), for the stats card. */
+    @Query("SELECT * FROM stat_events WHERE at >= :since")
+    fun statEventsSince(since: String): Flow<List<StatEventEntity>>
+
+    @Query("DELETE FROM stat_events WHERE at < :before")
+    suspend fun deleteStatEventsBefore(before: String)
+
+    @Query("DELETE FROM pauses WHERE `end` < :before")
+    suspend fun deletePausesBefore(before: String)
+
     @Query("DELETE FROM domain_visits")
     suspend fun deleteAllVisits()
 

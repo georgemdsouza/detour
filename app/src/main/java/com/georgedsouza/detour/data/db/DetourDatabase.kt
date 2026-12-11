@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TopicEntity::class,
         PaperEntity::class,
         SavedLinkEntity::class,
+        StatEventEntity::class,
     ],
-    version = 3,
+    version = 4,
     // Schema files in app/schemas/ record each version, so migrations can be checked against them.
     exportSchema = true,
 )
@@ -32,7 +33,7 @@ abstract class DetourDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): DetourDatabase =
             Room.databaseBuilder(context, DetourDatabase::class.java, "detour.db")
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 // Last resort if a migration is ever missing: start fresh rather than crash,
                 // so blocking keeps working. Every schema change should add a migration above.
                 .fallbackToDestructiveMigration(dropAllTables = true)
@@ -42,6 +43,17 @@ abstract class DetourDatabase : RoomDatabase() {
          * Version 3 adds the reading feed. Existing groups, history and pauses are kept.
          * The SQL is copied from app/schemas/.../3.json, which Room generates from the entities.
          */
+        /** Version 4 adds stat_events for the Today / This week card. SQL from app/schemas/.../4.json. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `stat_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `target` TEXT NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_stat_events_at` ON `stat_events` (`at`)")
+            }
+        }
+
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `topics` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `keyword` TEXT NOT NULL)")

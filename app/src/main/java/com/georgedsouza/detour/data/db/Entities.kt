@@ -126,3 +126,15 @@ data class SavedLinkEntity(
     /** Set when starred from an arXiv result. */
     val arxivId: String? = null,
 )
+
+/** One blocked attempt or one opened paper/link, for the Today / This week card. */
+@Entity(tableName = "stat_events", indices = [Index("at")])
+data class StatEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** ISO local date-time. */
+    val at: String,
+    /** "blocked" or "read". */
+    val kind: String,
+    /** Package name or domain for blocks; arXiv id or domain for reads. Never full URLs. */
+    val target: String,
+)

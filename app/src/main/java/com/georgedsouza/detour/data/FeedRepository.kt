@@ -8,6 +8,7 @@ import com.georgedsouza.detour.core.Feed
 import com.georgedsouza.detour.core.FeedPaper
 import com.georgedsouza.detour.core.Paper
 import com.georgedsouza.detour.core.SavedLink
+import com.georgedsouza.detour.core.StatKind
 import com.georgedsouza.detour.data.db.FeedDao
 import com.georgedsouza.detour.data.db.PaperEntity
 import com.georgedsouza.detour.data.db.SavedLinkEntity
@@ -32,6 +33,8 @@ class FeedRepository(
     private val dao: FeedDao,
     private val source: PaperSource,
     private val prefs: SharedPreferences,
+    /** Where opened papers and links are counted for the stats card. */
+    private val stats: DetourRepository,
 ) {
 
     val topics: Flow<List<TopicEntity>> = dao.topics()
@@ -96,10 +99,14 @@ class FeedRepository(
 
     suspend fun markPaperOpened(paperId: String) {
         dao.markPaperOpened(paperId)
+        stats.recordStat(StatKind.READ, paperId)
         AppLog.i("Feed", "Opened paper $paperId")
     }
 
-    suspend fun markLinkOpened(linkId: Long) = dao.markLinkOpened(linkId)
+    suspend fun markLinkOpened(linkId: Long, url: String) {
+        dao.markLinkOpened(linkId)
+        stats.recordStat(StatKind.READ, AddressBar.domainOf(url) ?: "link")
+    }
 
     suspend fun setDone(linkId: Long, done: Boolean) = dao.setLinkDone(linkId, done)
 

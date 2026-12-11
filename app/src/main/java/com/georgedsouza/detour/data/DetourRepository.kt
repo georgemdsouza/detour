@@ -14,12 +14,17 @@ import com.georgedsouza.detour.core.PauseOptions
 import com.georgedsouza.detour.core.PausePolicy
 import com.georgedsouza.detour.core.PauseRules
 import com.georgedsouza.detour.core.Preset
+import com.georgedsouza.detour.core.StatEvent
+import com.georgedsouza.detour.core.StatKind
+import com.georgedsouza.detour.core.Stats
+import com.georgedsouza.detour.core.StatsSummary
 import com.georgedsouza.detour.core.TimeBlock
 import com.georgedsouza.detour.data.db.BlockedItemEntity
 import com.georgedsouza.detour.data.db.DetourDao
 import com.georgedsouza.detour.data.db.FocusSessionEntity
 import com.georgedsouza.detour.data.db.GroupEntity
 import com.georgedsouza.detour.data.db.PauseEntity
+import com.georgedsouza.detour.data.db.StatEventEntity
 import com.georgedsouza.detour.data.db.TimeBlockEntity
 import com.georgedsouza.detour.data.db.VisitedSite
 import com.georgedsouza.detour.system.logging.AppLog
@@ -58,6 +63,9 @@ data class Snapshot(
         return PausePolicy.options(now, state.enforcingGroups, pauses)
     }
 }
+
+/** The Today / This week card. */
+data class StatsCard(val today: StatsSummary, val week: StatsSummary)
 
 class DetourRepository(private val dao: DetourDao) {
 
@@ -243,9 +251,37 @@ class DetourRepository(private val dao: DetourDao) {
     fun visitedSites(today: LocalDate = LocalDate.now()): Flow<List<VisitedSite>> =
         dao.visitedSites(weekStart = today.minusDays(6).toString())
 
-    /** Visit history is kept for 30 days. */
-    suspend fun pruneVisits(today: LocalDate = LocalDate.now()) {
+    /** Visit history is kept for 30 days; stats and old pauses for 60. */
+    suspend fun pruneOldData(today: LocalDate = LocalDate.now()) {
         dao.deleteVisitsBefore(today.minusDays(VISIT_HISTORY_DAYS).toString())
+        val statsCutoff = today.minusDays(STATS_DAYS).atStartOfDay().toString()
+        dao.deleteStatEventsBefore(statsCutoff)
+        dao.deletePausesBefore(statsCutoff)
+    }
+
+    // ---- Stats ----------------------------------------------------------------------------
+
+    /** Counts a blocked attempt or an opened paper/link. [target] is a package name, domain or arXiv id. */
+    suspend fun recordStat(kind: StatKind, target: String, now: LocalDateTime = LocalDateTime.now()) {
+        dao.insertStatEvent(
+            StatEventEntity(at = now.truncatedTo(ChronoUnit.SECONDS).toString(), kind = kind.name.lowercase(), target = target),
+        )
+    }
+
+    /** Today's and this week's numbers, updated as things happen. */
+    fun stats(today: LocalDate = LocalDate.now()): Flow<StatsCard> {
+        val weekStart = Stats.weekStart(today)
+        return combine(dao.statEventsSince(weekStart.atStartOfDay().toString()), dao.pauses()) { rows, pauseRows ->
+            val events = rows.mapNotNull { row ->
+                val kind = StatKind.entries.firstOrNull { it.name.equals(row.kind, ignoreCase = true) } ?: return@mapNotNull null
+                StatEvent(LocalDateTime.parse(row.at), kind, row.target)
+            }
+            val pauses = pauseRows.map { Pause(LocalDateTime.parse(it.start), LocalDateTime.parse(it.end)) }
+            StatsCard(
+                today = Stats.summarise(events, pauses, from = today, to = today),
+                week = Stats.summarise(events, pauses, from = weekStart, to = today),
+            )
+        }
     }
 
     suspend fun clearVisits() {
@@ -303,6 +339,7 @@ class DetourRepository(private val dao: DetourDao) {
     companion object {
         const val DEFAULT_GROUP_ID = "default"
         private const val VISIT_HISTORY_DAYS = 30L
+        private const val STATS_DAYS = 60L
 
         /**
          * Turns what the user typed ("https://www.Reddit.com/r/x", "reddit.com") into a domain

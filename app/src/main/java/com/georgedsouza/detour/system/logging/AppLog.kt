@@ -48,6 +48,13 @@ object AppLog {
         write("DEBUG", component, message)
     }
 
+    /**
+     * Every line in the 24-hour log, oldest first. Waits for pending writes, so call it off the
+     * main thread.
+     */
+    fun readLines(): List<String> =
+        writer.submit<List<String>> { logFile?.takeIf { it.exists() }?.readLines().orEmpty() }.get()
+
     fun i(component: String, message: String) = write("INFO", component, message)
 
     fun w(component: String, message: String) = write("WARN", component, message)

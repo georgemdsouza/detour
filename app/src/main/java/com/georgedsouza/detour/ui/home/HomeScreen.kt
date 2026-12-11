@@ -1,12 +1,5 @@
 package com.georgedsouza.detour.ui.home
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +12,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,19 +21,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.georgedsouza.detour.DetourApp
 import com.georgedsouza.detour.blocking.BlockerAccessibilityService
-import com.georgedsouza.detour.blocking.MediaControlListener
 import com.georgedsouza.detour.core.BlockStateEngine
-import com.georgedsouza.detour.system.logging.AppLog
+import com.georgedsouza.detour.system.SetupChecks
 import com.georgedsouza.detour.ui.common.Hint
 import com.georgedsouza.detour.ui.common.NavRow
 import com.georgedsouza.detour.ui.common.PrimaryButton
 import com.georgedsouza.detour.ui.common.QuietButton
-import com.georgedsouza.detour.ui.common.Section
 import com.georgedsouza.detour.ui.common.SignPanel
 import com.georgedsouza.detour.ui.common.dayTimeFormat
 import com.georgedsouza.detour.ui.common.describeDuration
@@ -50,13 +39,18 @@ import com.georgedsouza.detour.ui.common.rememberNow
 import com.georgedsouza.detour.ui.common.timeFormat
 import com.georgedsouza.detour.ui.theme.Palette
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM")
 
 @Composable
-fun HomeScreen(onOpenFeed: () -> Unit, onOpenGroups: () -> Unit, onOpenHistory: () -> Unit, onPause: () -> Unit) {
+fun HomeScreen(
+    onOpenFeed: () -> Unit,
+    onOpenGroups: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onPause: () -> Unit,
+) {
     val context = LocalContext.current
     val app = remember { DetourApp.from(context) }
     val scope = rememberCoroutineScope()
@@ -65,21 +59,14 @@ fun HomeScreen(onOpenFeed: () -> Unit, onOpenGroups: () -> Unit, onOpenHistory: 
     val now = rememberNow()
     var showFocusDialog by remember { mutableStateOf(false) }
 
-    var serviceEnabled by remember { mutableStateOf(false) }
-    var mediaControlEnabled by remember { mutableStateOf(false) }
-    var notificationsAllowed by remember { mutableStateOf(true) }
-    // Re-check whenever we come back from the Settings app.
+    val stats by remember { app.repository.stats() }.collectAsStateWithLifecycle(initialValue = null)
+    var serviceRunning by remember { mutableStateOf(true) }
+    var setupLeft by remember { mutableStateOf(0) }
+    // Re-check whenever we come back, e.g. from the Settings app.
     LifecycleResumeEffect(Unit) {
-        serviceEnabled = BlockerAccessibilityService.isEnabled(context)
-        mediaControlEnabled = MediaControlListener.isEnabled(context)
-        notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        serviceRunning = BlockerAccessibilityService.isRunning
+        setupLeft = SetupChecks.remaining(context)
         onPauseOrDispose { }
-    }
-    // Asks Android for the notifications permission; the lambda runs with the user's answer.
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        notificationsAllowed = granted
-        if (granted) app.appScope.launch { app.refreshStatus() }
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { innerPadding ->
@@ -96,6 +83,13 @@ fun HomeScreen(onOpenFeed: () -> Unit, onOpenGroups: () -> Unit, onOpenHistory: 
             Text("Detour", style = MaterialTheme.typography.headlineLarge)
             Hint(now.format(dateFormat))
             Spacer(Modifier.height(24.dp))
+
+            // The one problem worth shouting about: nothing gets blocked while this is true.
+            if (!serviceRunning) {
+                Text("The blocker isn't running", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
+                Hint("Nothing will be blocked until it is. Settings shows how to fix it.")
+                QuietButton("Fix it", onClick = onOpenSettings, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
+            }
 
             // The one thing this screen is for: are you blocked right now, and until when?
             val pausedUntil = state?.pausedUntil
@@ -141,39 +135,10 @@ fun HomeScreen(onOpenFeed: () -> Unit, onOpenGroups: () -> Unit, onOpenHistory: 
             NavRow("Groups", detail = activeGroup?.name, onClick = onOpenGroups)
             NavRow("Sites you've visited", onClick = onOpenHistory)
 
-            // Only bring up setup when something needs doing.
-            val problems = buildList {
-                if (!serviceEnabled) add(Triple("Detour can't block anything until its accessibility service is on.", "Open Accessibility settings") {
-                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                })
-                if (!mediaControlEnabled) add(Triple("Blocked videos may keep playing without notification access.", "Open Notification access") {
-                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                })
-                if (!notificationsAllowed && Build.VERSION.SDK_INT >= 33) add(Triple("Allow notifications to see the block status in your notification shade.", "Allow notifications") {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                })
-            }
-            if (problems.isNotEmpty()) {
-                Section("Needs your attention") {
-                    for ((message, action, onClick) in problems) {
-                        Text(message, style = MaterialTheme.typography.bodyLarge)
-                        QuietButton(action, onClick = onClick)
-                    }
-                }
-            }
+            NavRow("Settings", detail = if (setupLeft > 0) "$setupLeft to set up" else null, onClick = onOpenSettings)
 
-            Spacer(Modifier.height(28.dp))
-            val detailedUntil = AppLog.detailedUntil?.takeIf { it.isAfter(now) }
-            TextButton(onClick = {
-                AppLog.detailedUntil = LocalDateTime.now().plusHours(1)
-                AppLog.i("App", "Detailed logging on for 1 hour")
-            }) {
-                Text(
-                    if (detailedUntil != null) "Detailed logging on until ${detailedUntil.format(timeFormat)}" else "Turn on detailed logging for an hour",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            stats?.let { StatsSection(it) }
+            Spacer(Modifier.height(24.dp))
         }
     }
 

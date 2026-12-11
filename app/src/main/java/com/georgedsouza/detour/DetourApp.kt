@@ -42,11 +42,11 @@ class DetourApp : Application() {
 
         val database = DetourDatabase.create(this)
         repository = DetourRepository(database.dao())
-        feed = FeedRepository(database.feedDao(), ArxivSource(), getSharedPreferences("feed", MODE_PRIVATE))
+        feed = FeedRepository(database.feedDao(), ArxivSource(), getSharedPreferences("feed", MODE_PRIVATE), repository)
         StatusNotifier.createChannel(this)
         appScope.launch {
             repository.ensureSeeded()
-            repository.pruneVisits()
+            repository.pruneOldData()
         }
         // Any settings change (pause, Focus now, schedule edit) updates the notification and next alarm.
         appScope.launch {

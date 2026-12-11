@@ -13,12 +13,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.georgedsouza.detour.system.SetupChecks
 import com.georgedsouza.detour.ui.blocklist.AppPickerScreen
+import com.georgedsouza.detour.ui.logs.LogViewerScreen
+import com.georgedsouza.detour.ui.settings.SettingsScreen
 import com.georgedsouza.detour.ui.feed.FeedScreen
 import com.georgedsouza.detour.ui.feed.TopicsScreen
 import com.georgedsouza.detour.ui.groups.GroupDetailScreen
@@ -59,13 +63,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DetourNavigation(openFeed: Boolean) {
     val nav = rememberNavController()
-    // Home stays underneath, so Back from the feed lands there.
-    LaunchedEffect(Unit) { if (openFeed) nav.navigate("feed") }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        // Home stays underneath, so Back from these lands there.
+        if (openFeed) {
+            nav.navigate("feed")
+        } else if (isFirstRun(context) && SetupChecks.remaining(context) > 0) {
+            // First launch: show the setup checklist once.
+            nav.navigate("settings")
+        }
+    }
     NavHost(navController = nav, startDestination = "home") {
         composable("home") {
             HomeScreen(
                 onOpenFeed = { nav.navigate("feed") },
                 onOpenGroups = { nav.navigate("groups") },
+                onOpenSettings = { nav.navigate("settings") },
                 onOpenHistory = { nav.navigate("history") },
                 onPause = { nav.navigate("pause") },
             )
@@ -96,6 +109,12 @@ private fun DetourNavigation(openFeed: Boolean) {
                 onBack = { nav.popBackStack() },
             )
         }
+        composable("settings") {
+            SettingsScreen(onOpenLogs = { nav.navigate("logs") }, onBack = { nav.popBackStack() })
+        }
+        composable("logs") {
+            LogViewerScreen(onBack = { nav.popBackStack() })
+        }
         composable("topics") {
             TopicsScreen(onBack = { nav.popBackStack() })
         }
@@ -121,4 +140,12 @@ private fun DetourNavigation(openFeed: Boolean) {
             }
         }
     }
+}
+
+/** True only the first time it's asked, ever. */
+private fun isFirstRun(context: Context): Boolean {
+    val prefs = context.getSharedPreferences("setup", Context.MODE_PRIVATE)
+    val first = !prefs.getBoolean("seenSetup", false)
+    if (first) prefs.edit().putBoolean("seenSetup", true).apply()
+    return first
 }

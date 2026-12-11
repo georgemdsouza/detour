@@ -105,7 +105,7 @@ fun FeedScreen(onRead: (ReadRequest) -> Unit, onOpenTopics: () -> Unit, onBack: 
                         LinkRow(
                             link = link,
                             onOpen = {
-                                scope.launch { feedRepo.markLinkOpened(link.id) }
+                                scope.launch { feedRepo.markLinkOpened(link.id, link.url) }
                                 onRead(ReadRequest(link.url, link.title, link.arxivId))
                             },
                             onDone = { scope.launch { feedRepo.setDone(link.id, true) } },

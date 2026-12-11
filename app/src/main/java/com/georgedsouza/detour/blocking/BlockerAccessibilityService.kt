@@ -19,6 +19,7 @@ import com.georgedsouza.detour.core.BlockStateEngine
 import com.georgedsouza.detour.core.BlockedItem
 import com.georgedsouza.detour.core.Match
 import com.georgedsouza.detour.core.Matcher
+import com.georgedsouza.detour.core.StatKind
 import com.georgedsouza.detour.core.Target
 import com.georgedsouza.detour.data.Snapshot
 import com.georgedsouza.detour.system.logging.AppLog
@@ -71,6 +72,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     private val screenCheck = Runnable { checkScreen() }
 
     override fun onServiceConnected() {
+        isRunning = true
         ignoredPackages = keyboardPackages() + "com.android.systemui"
         unsupportedBrowsers = installedBrowsers() - BrowserUrlReader.supportedBrowsers - packageName
         AppLog.i(TAG, "Service connected (unsupported browsers: ${unsupportedBrowsers.ifEmpty { "none" }})")
@@ -119,7 +121,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (!state.blocking) return
 
         if (pkg in unsupportedBrowsers) {
-            bounce("BLOCKED $pkg (unsupported browser)", state, reason = "During a block, only Chrome, Samsung Internet, Firefox, Brave and Edge can be used.")
+            bounce("BLOCKED $pkg (unsupported browser)", state, statTarget = pkg, reason = "During a block, only Chrome, Samsung Internet, Firefox, Brave and Edge can be used.")
             return
         }
 
@@ -128,7 +130,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             if (logAllowed) AppLog.i(TAG, "allowed $pkg (enforcing: ${state.enforcingGroups.joinToString { snap.nameOf(it) }})")
             return
         }
-        bounce("BLOCKED $pkg (${snap.nameOf(match.group)} · ${describe(match.item)})", state, blockScreenText(match, snap), pauseApp = pkg)
+        bounce("BLOCKED $pkg (${snap.nameOf(match.group)} · ${describe(match.item)})", state, blockScreenText(match, snap), pauseApp = pkg, statTarget = pkg)
     }
 
     /**
@@ -225,7 +227,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (!state.blocking) return
         val match = Matcher.match(Target.Site(domain), state.enforcingGroups) ?: return
 
-        bounce("BLOCKED $domain in $browser (${snap.nameOf(match.group)} · ${describe(match.item)})", state, blockScreenText(match, snap), leaveSiteIn = browser)
+        bounce("BLOCKED $domain in $browser (${snap.nameOf(match.group)} · ${describe(match.item)})", state, blockScreenText(match, snap), leaveSiteIn = browser, statTarget = domain.removePrefix("www."))
     }
 
     /**
@@ -242,6 +244,8 @@ class BlockerAccessibilityService : AccessibilityService() {
         reason: String,
         leaveSiteIn: String? = null,
         pauseApp: String? = null,
+        /** Counted on the stats card as a blocked attempt; null for Detour's own settings pages. */
+        statTarget: String? = null,
     ) {
         // Several events arrive per launch or page load; act once, then look again when the
         // cooldown ends in case the user went straight back.
@@ -254,6 +258,10 @@ class BlockerAccessibilityService : AccessibilityService() {
         lastBounceAt = SystemClock.elapsedRealtime()
 
         AppLog.i(TAG, "$logLine until ${state.until}")
+        if (statTarget != null) {
+            val app = DetourApp.from(this)
+            app.appScope.launch { app.repository.recordStat(StatKind.BLOCKED, statTarget) }
+        }
         val showBlockScreen = Runnable {
             startActivity(BlockActivity.intent(this, until = state.until, reason = reason))
         }
@@ -321,6 +329,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        isRunning = false
         AppLog.w(TAG, "Service destroyed")
         handler.removeCallbacks(screenCheck)
         handler.removeCallbacks(recheck)
@@ -339,6 +348,14 @@ class BlockerAccessibilityService : AccessibilityService() {
         private const val PIP_SCAN_INTERVAL_MS = 1000L
         private const val PAUSE_SETTLE_MS = 250L
         private const val NEUTRAL_PAGE = "https://www.google.com"
+
+        /**
+         * True while Android has the service connected. One UI can leave it "enabled" in
+         * Settings but never connect it; [isEnabled] alone can't tell.
+         */
+        @Volatile
+        var isRunning = false
+            private set
 
         fun isEnabled(context: Context): Boolean {
             val expected = ComponentName(context, BlockerAccessibilityService::class.java)
