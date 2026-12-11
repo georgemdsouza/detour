@@ -43,4 +43,27 @@ class ArxivTest {
         assertEquals("https://arxiv.org/html/2412.01234", ArxivQuery.htmlUrl("2412.01234"))
         assertEquals("https://arxiv.org/pdf/2412.01234", ArxivQuery.pdfUrl("2412.01234"))
     }
+
+    @Test
+    fun `finds the paper id in arXiv abstract, PDF and HTML links`() {
+        assertEquals("2412.01234", ArxivQuery.idFromUrl("https://arxiv.org/abs/2412.01234"))
+        assertEquals("2412.01234", ArxivQuery.idFromUrl("https://arxiv.org/pdf/2412.01234v2"))
+        assertEquals("2412.01234", ArxivQuery.idFromUrl("https://arxiv.org/pdf/2412.01234v2.pdf"))
+        assertEquals("2412.01234", ArxivQuery.idFromUrl("https://www.arxiv.org/html/2412.01234v1#S3"))
+        assertEquals("2412.01234", ArxivQuery.idFromUrl("http://export.arxiv.org/abs/2412.01234?context=cs"))
+    }
+
+    @Test
+    fun `finds old-style ids that contain a slash`() {
+        assertEquals("hep-th/9711200", ArxivQuery.idFromUrl("https://arxiv.org/abs/hep-th/9711200v3"))
+        assertEquals("math.GT/0309136", ArxivQuery.idFromUrl("https://arxiv.org/pdf/math.GT/0309136"))
+    }
+
+    @Test
+    fun `other links have no paper id`() {
+        assertEquals(null, ArxivQuery.idFromUrl("https://example.com/abs/2412.01234"))
+        assertEquals(null, ArxivQuery.idFromUrl("https://notarxiv.org/abs/2412.01234"))
+        assertEquals(null, ArxivQuery.idFromUrl("https://arxiv.org/list/cs.LG/recent"))
+        assertEquals(null, ArxivQuery.idFromUrl("not a url"))
+    }
 }

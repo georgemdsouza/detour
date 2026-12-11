@@ -89,6 +89,7 @@ Full-screen activity shown when a blocked app or domain is hit, styled as a yell
 Two sources, saved links listed first:
 
 1. **Saved links** — user-added URLs, via paste or Android share sheet into the app.
+   An arXiv abstract, PDF or HTML link is saved as that paper's HTML page, so it opens like a feed paper (falling back to the PDF) and isn't saved twice.
 2. **Topics** — user-defined keywords searched against the **arXiv API**, newest first.
 
 Behaviour:

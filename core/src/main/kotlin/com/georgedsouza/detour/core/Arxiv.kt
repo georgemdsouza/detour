@@ -28,6 +28,16 @@ object ArxivQuery {
     fun htmlUrl(id: String) = "https://arxiv.org/html/$id"
 
     fun pdfUrl(id: String) = "https://arxiv.org/pdf/$id"
+
+    // arxiv.org/abs|pdf|html/<id>, where <id> is new-style "2412.01234" or old-style
+    // "hep-th/9711200", optionally followed by a version ("v2") and ".pdf".
+    private val paperLink = Regex(
+        """^https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf|html)/([a-z-]+(?:\.[a-z]{2})?/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?:[/?#].*)?$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The paper id in an arXiv link (abstract, PDF or HTML page), or null for any other link. */
+    fun idFromUrl(url: String): String? = paperLink.find(url.trim())?.groupValues?.get(1)
 }
 
 /** Reads the Atom XML the arXiv API returns. */

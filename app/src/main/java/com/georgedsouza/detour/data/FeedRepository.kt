@@ -76,19 +76,27 @@ class FeedRepository(
         markStale()
     }
 
-    /** Saves [url] to read later. Returns false if it's already saved. */
+    /**
+     * Saves [url] to read later. Returns false if it's already saved.
+     *
+     * An arXiv link (abstract, PDF or HTML page) is stored as the paper's HTML page with its id,
+     * so the reader can fall back to the PDF when there is no HTML version, and a paper you
+     * already starred counts as already saved.
+     */
     suspend fun saveLink(url: String, title: String?, arxivId: String? = null, now: LocalDateTime = LocalDateTime.now()): Boolean {
-        if (dao.countLinks(url) > 0) return false
-        val domain = AddressBar.domainOf(url)
+        val paperId = arxivId ?: ArxivQuery.idFromUrl(url)
+        val savedUrl = if (paperId != null) ArxivQuery.htmlUrl(paperId) else url
+        if (dao.countLinks(savedUrl) > 0) return false
+        val domain = AddressBar.domainOf(savedUrl)
         dao.insertLink(
             SavedLinkEntity(
-                url = url,
+                url = savedUrl,
                 title = title?.takeIf { it.isNotBlank() } ?: domain?.removePrefix("www.") ?: url,
                 addedAt = now.truncatedTo(ChronoUnit.SECONDS).toString(),
-                arxivId = arxivId,
+                arxivId = paperId,
             ),
         )
-        AppLog.i("Feed", "Saved a link from ${domain ?: "unknown site"}")
+        AppLog.i("Feed", if (paperId != null) "Saved an arXiv paper" else "Saved a link from ${domain ?: "unknown site"}")
         return true
     }
 
