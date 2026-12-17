@@ -2,7 +2,7 @@
 
 An Android app that blocks social media apps and websites on a schedule, and offers a feed of research papers as the alternative to doom scrolling.
 
-> **Status:** early development. The project is scaffolded; the blocking engine is being built next.
+> **Status:** feature-complete against [`SPEC.md`](SPEC.md) and tested on a Galaxy S24 Ultra (One UI 9, Android 17). Personal project, sideloaded only.
 
 ## Features
 
